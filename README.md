@@ -55,6 +55,30 @@ python ntlg_lootgen.py --headless \
 
 GUI 行为、日志文案、产物路径与 v5 完全一致（除版本号与新增 `dmr` 相关内容）。
 
+## 下载（单文件 exe）
+
+最新发布：**v6.0.4** → [`NTLG_LootGen.exe`](https://github.com/456123739/ntlg-tacz-lootgen/releases/latest)
+（Windows x64，12,361,062 B，sha256 `19c4c5c294442db1cd0789d4425c5d90b72e3b02d695b670d52730f988def485`，
+由 GitHub Actions 在 `windows-latest` 上构建，并**在 CI 里真实运行 exe 跑完整流程**后上传）。
+
+国内网络直连 GitHub 经常超时，可用加速前缀（详见 [docs/GITHUB-ACCEL.md](docs/GITHUB-ACCEL.md)）：
+
+```bash
+# 公开仓库：直接拼前缀
+curl -L -o NTLG_LootGen.exe \
+  "https://v4.gh-proxy.org/https://github.com/456123739/ntlg-tacz-lootgen/releases/download/v6.0.4/NTLG_LootGen.exe"
+
+# 私有仓库：走资产 API + token（本项目当前为私有）
+TOKEN=$(gh auth token)
+ASSET_ID=$(gh api repos/456123739/ntlg-tacz-lootgen/releases/tags/v6.0.4 \
+             --jq '.assets[] | select(.name=="NTLG_LootGen.exe") | .id')
+curl -L --retry 2 -o NTLG_LootGen.exe \
+  -H "Authorization: token $TOKEN" -H "Accept: application/octet-stream" \
+  "https://v4.gh-proxy.org/https://api.github.com/repos/456123739/ntlg-tacz-lootgen/releases/assets/$ASSET_ID"
+```
+
+工作区里还有现成脚本 `tools/ghfetch.sh`（自动带 token、校验大小、打印 sha256）。
+
 ## 打包成单文件可执行程序
 
 仓库自带 `NTLG_LootGen.spec`（onefile + windowed + tkinter hidden imports），已在本机用
