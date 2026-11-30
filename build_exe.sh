@@ -4,5 +4,5 @@ set -e
 cd "$(dirname "$0")"
 python3 -m venv .venv 2>/dev/null || true
 .venv/bin/pip install --quiet --upgrade pyinstaller
-.venv/bin/pyinstaller --noconfirm --clean NTLG_LootGen.spec
-echo "完成: dist/NTLG_LootGen"
+.venv/bin/pyinstaller --noconfirm --clean NTLG-v6.spec
+echo "完成: dist/NTLG-v6"

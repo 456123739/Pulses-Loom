@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title 构建 NTLG_LootGen.exe（绿色单文件）
+title 构建 NTLG-v6.exe（绿色单文件）
 cd /d "%~dp0"
 
 set "PY="
@@ -16,14 +16,14 @@ echo [1/3] 安装/更新 PyInstaller...
 
 echo [2/3] 构建单文件 exe...
 %PY% -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name NTLG_LootGen ^
+  --name NTLG-v6 ^
   --add-data "ntlg_lootgen.py;." ^
   ntlg_lootgen.py || (echo 构建失败 & pause & exit /b 1)
 
 echo [3/3] 复制到当前目录...
-copy /y "dist\NTLG_LootGen.exe" "NTLG_LootGen.exe" >nul
+copy /y "dist\NTLG-v6.exe" "NTLG-v6.exe" >nul
 
 echo.
-echo 完成：NTLG_LootGen.exe
+echo 完成：NTLG-v6.exe
 echo 把 exe 放到整合包目录（与 saves/、tacz/ 同级）即可直接运行。
 pause

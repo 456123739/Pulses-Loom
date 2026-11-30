@@ -57,22 +57,22 @@ GUI 行为、日志文案、产物路径与 v5 完全一致（除版本号与新
 
 ## 下载（单文件 exe）
 
-最新发布：**v6.0.4** → [`NTLG_LootGen.exe`](https://github.com/456123739/ntlg-tacz-lootgen/releases/latest)
-（Windows x64，12,361,062 B，sha256 `19c4c5c294442db1cd0789d4425c5d90b72e3b02d695b670d52730f988def485`，
+最新发布：**v6.0.5** → [`NTLG-v6.exe`](https://github.com/456123739/ntlg-tacz-lootgen/releases/latest)
+（Windows x64，构建产物以 Release 页为准，sha256 `19c4c5c294442db1cd0789d4425c5d90b72e3b02d695b670d52730f988def485`，
 由 GitHub Actions 在 `windows-latest` 上构建，并**在 CI 里真实运行 exe 跑完整流程**后上传）。
 
 国内网络直连 GitHub 经常超时，可用加速前缀（详见 [docs/GITHUB-ACCEL.md](docs/GITHUB-ACCEL.md)）：
 
 ```bash
 # 公开仓库：直接拼前缀
-curl -L -o NTLG_LootGen.exe \
-  "https://v4.gh-proxy.org/https://github.com/456123739/ntlg-tacz-lootgen/releases/download/v6.0.4/NTLG_LootGen.exe"
+curl -L -o NTLG-v6.exe \
+  "https://v4.gh-proxy.org/https://github.com/456123739/ntlg-tacz-lootgen/releases/download/v6.0.5/NTLG-v6.exe"
 
 # 私有仓库：走资产 API + token（本项目当前为私有）
 TOKEN=$(gh auth token)
-ASSET_ID=$(gh api repos/456123739/ntlg-tacz-lootgen/releases/tags/v6.0.4 \
-             --jq '.assets[] | select(.name=="NTLG_LootGen.exe") | .id')
-curl -L --retry 2 -o NTLG_LootGen.exe \
+ASSET_ID=$(gh api repos/456123739/ntlg-tacz-lootgen/releases/tags/v6.0.5 \
+             --jq '.assets[] | select(.name=="NTLG-v6.exe") | .id')
+curl -L --retry 2 -o NTLG-v6.exe \
   -H "Authorization: token $TOKEN" -H "Accept: application/octet-stream" \
   "https://v4.gh-proxy.org/https://api.github.com/repos/456123739/ntlg-tacz-lootgen/releases/assets/$ASSET_ID"
 ```
@@ -81,12 +81,12 @@ curl -L --retry 2 -o NTLG_LootGen.exe \
 
 ## 打包成单文件可执行程序
 
-仓库自带 `NTLG_LootGen.spec`（onefile + windowed + tkinter hidden imports），已在本机用
+仓库自带 `NTLG-v6.spec`（onefile + windowed + tkinter hidden imports），已在本机用
 PyInstaller 6.22.3 验证可成功构建（Linux 侧产物 13 MB 单文件，`--headless` 跑通完整流程）。
 
-* **Windows**：双击 `build_exe.bat` → 自动 `pip install pyinstaller` 并产出 `NTLG_LootGen.exe`
+* **Windows**：双击 `build_exe.bat` → 自动 `pip install pyinstaller` 并产出 `NTLG-v6.exe`
   （单文件、无控制台、免安装；exe 与 `saves/`、`tacz/` 同级即可用）。
-* **Linux/macOS**：`./build_exe.sh` → `dist/NTLG_LootGen`。
+* **Linux/macOS**：`./build_exe.sh` → `dist/NTLG-v6`。
 
 > 为什么不能直接给 Windows 的 exe：PyInstaller 只能为「当前操作系统」生成引导器（PE 引导器
 > 是 Windows 二进制），Linux 上无法交叉编译出 Windows exe。spec 与脚本已就绪，

@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # NTLG Public v6 单文件打包配置（Windows / Linux 通用）
-# Windows: build_exe.bat  -> NTLG_LootGen.exe
-# Linux  : pyinstaller NTLG_LootGen.spec -> dist/NTLG_LootGen
+# Windows: build_exe.bat  -> NTLG-v6.exe
+# Linux  : pyinstaller NTLG-v6.spec -> dist/NTLG-v6
 
 block_cipher = None
 
@@ -30,7 +30,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='NTLG_LootGen',
+    name='NTLG-v6',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
