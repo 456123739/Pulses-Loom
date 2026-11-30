@@ -21,6 +21,14 @@
 """
 
 import os
+import sys as _sys
+
+# windowed（无控制台）打包时 stdout/stderr 为 None，CLI 模式下 print 会炸；这里兜底到空设备。
+if _sys.stdout is None:
+    _sys.stdout = open(os.devnull, 'w', encoding='utf-8')
+if _sys.stderr is None:
+    _sys.stderr = open(os.devnull, 'w', encoding='utf-8')
+
 import json
 import re
 import zipfile
