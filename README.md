@@ -55,6 +55,19 @@ python ntlg_lootgen.py --headless \
 
 GUI 行为、日志文案、产物路径与 v5 完全一致（除版本号与新增 `dmr` 相关内容）。
 
+## 打包成单文件可执行程序
+
+仓库自带 `NTLG_LootGen.spec`（onefile + windowed + tkinter hidden imports），已在本机用
+PyInstaller 6.22.3 验证可成功构建（Linux 侧产物 13 MB 单文件，`--headless` 跑通完整流程）。
+
+* **Windows**：双击 `build_exe.bat` → 自动 `pip install pyinstaller` 并产出 `NTLG_LootGen.exe`
+  （单文件、无控制台、免安装；exe 与 `saves/`、`tacz/` 同级即可用）。
+* **Linux/macOS**：`./build_exe.sh` → `dist/NTLG_LootGen`。
+
+> 为什么不能直接给 Windows 的 exe：PyInstaller 只能为「当前操作系统」生成引导器（PE 引导器
+> 是 Windows 二进制），Linux 上无法交叉编译出 Windows exe。spec 与脚本已就绪，
+> 在 Windows 上双击一次即得同样的单文件程序。
+
 ## 使用方法（GUI）
 
 1. 把程序放在整合包目录旁，确保 `saves/` 与 `tacz/` 在其运行目录下（`tacz/` 里放枪包 zip/文件夹与 `tacz_default_gun`）；
