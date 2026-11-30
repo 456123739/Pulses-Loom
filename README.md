@@ -1,0 +1,86 @@
+# NTLG Public v6 · Minecraft x TaCZ 战利品表生成器
+
+把 TaCZ（永恒枪械工坊：零）枪包扫描成**战利品表**数据包：枪械主表 + 按枪种附表 + 配件副表 + 近战武器表。
+原作者：NimShade & DeepSeek。本仓库为 v6（独立项目，含回归测试与无界面模式）。
+
+## v6 变更（相对 v5）
+
+### 1. 适配 TaCZ 1.2.0 新增枪种 `dmr`（射手步枪 / Marksman Rifle）
+
+TaCZ 1.2.0 把 **MK14、Tactical SKS、SPR-15HB**（以及默认包里的 `m1866`、`scar_mk20`）划入新的
+**Marksman Rifle** 分类，枪械 index JSON 里的 `type` 是 **`dmr`**（已从 `tacz-forge-1.20.1-1.2.0.jar`
+的默认枪包逐个核对：`m1866 / mk14 / scar_mk20 / sks_tactical / spr15hb` 共 5 把）。
+
+v5 的 `GUN_TYPES` 没有 `dmr`，这些枪会被判成「无有效类型」——主表里仍然有，但**不会进入任何枪种附表**。
+v6 的处理：
+
+| 位置 | 变更 |
+| --- | --- |
+| `GUN_TYPES` | 新增 `dmr`（顺序：`shotgun, mg, sniper, rifle, dmr, pistol, smg, rpg`） |
+| `TYPE_MAPPING` | 新增 `dmr / marksman / marksman_rifle / designated_marksman_rifle / designated_marksman → dmr` |
+| 产物 | 新增 `data/firearms_loot_expansion/loot_tables/dmr.json`（结构与其它枪种表一致，`rolls=1`） |
+
+配件：核对 1.2.0 的 `AttachmentType` 枚举只有 **SCOPE / MUZZLE / STOCK / GRIP / LASER / EXTENDED_MAG**（+NONE），
+与 v5 的 `ATTACHMENT_TYPES` 一致，**没有新增分类**；`ATTACHMENT_ROLLS` 权重不变。
+代码里预留了 `ATTACHMENT_TYPE_ALIASES`（默认为空，保持 v5 行为），将来出现写法差异可在那里加映射。
+
+### 2. 处理效率
+
+| 优化 | 说明 |
+| --- | --- |
+| zip 内存解析 | 不再把整包解压到磁盘，直接读 zip 成员；`NTLG_LEGACY_EXTRACT=1`（或 `--legacy-extract`）可回退 v5 行为 |
+| 单次遍历 | 原来 4 个 `os.walk`（guns / index / melee / attachments）合并为一次遍历 |
+| JSON 解析快路径 | 先 `json.loads`，失败才回退「去注释再解析」；结果与 v5 一致 |
+| 黑名单预编译 | `BlacklistIndex`（精确集合 + 通配前缀 + 反选集合），语义与 `is_blacklisted` 完全相同 |
+| 结果保序 | 并行处理仍多线程，但按提交顺序合并，输出顺序可复现 |
+
+实测（`tests/bench.py`，30 个 zip 包 × 40 枪 + 20 配件，共 1200 枪 / 600 配件，4 线程）：
+
+```
+v5: 1.33s   v6: 0.29s   加速 4.6x
+```
+
+纯文件夹枪包（无 zip）时约 1.7x（省掉重复遍历与多余 JSON 清洗）。真实整合包里枪包更大、zip 更多，差距会更明显。
+
+### 3. 无界面模式（新增）
+
+```bash
+python ntlg_lootgen.py --headless \
+  --source  <整合包>/tacz \
+  --save    Summit --datapack nrg_maincontrol \
+  [--saves-root <自定义 saves 目录>] [--threads 4] \
+  [--blacklist 黑名单.txt] [--no-lrtactical] [--legacy-extract] \
+  [--report report.json] [--quiet]
+```
+
+GUI 行为、日志文案、产物路径与 v5 完全一致（除版本号与新增 `dmr` 相关内容）。
+
+## 使用方法（GUI）
+
+1. 把程序放在整合包目录旁，确保 `saves/` 与 `tacz/` 在其运行目录下（`tacz/` 里放枪包 zip/文件夹与 `tacz_default_gun`）；
+2. 启动 `python ntlg_lootgen.py`；
+3. 选择存档与数据包（或点「创建新数据包」），勾选要生成的内容；
+4. 点开始。产物写入
+   `saves/<存档>/datapacks/<数据包>/data/{random_game,firearms_loot_expansion,attachments_loot_expansion}/loot_tables/`。
+
+黑名单支持：`namespace:item`、`namespace:*`、`!namespace:item`（反选白名单）。
+
+## 测试
+
+```bash
+python tests/make_fixture.py      # 生成合成枪包（含 dmr / 未知类型 / 缺弹药 / 超限弹药 / 注释 JSON）
+python tests/run_regression.py    # v5 vs v6 输出对比：除新增 dmr.json 外必须完全一致
+python tests/bench.py             # 处理耗时对比
+```
+
+`tests/_v5_original.py` 是 v5 原始脚本（只读对照用）。
+
+## 目录
+
+```
+ntlg_lootgen.py       主程序（GUI + CLI）
+tests/make_fixture.py 合成枪包生成器
+tests/run_regression.py  v5/v6 回归对比
+tests/bench.py        性能对比
+tests/_v5_original.py v5 原始脚本（对照基线）
+```
