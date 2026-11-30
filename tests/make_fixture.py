@@ -110,7 +110,7 @@ def build():
     write_pack(os.path.join(OUT, 'tacz_default_gun'), 'tacz', ['aa12', 'fn', 'rpg7', 'commented'])
     with open(os.path.join(OUT, 'blacklist.txt'), 'w', encoding='utf-8') as f:
         f.write('# 测试黑名单\npacka:blacklisted\npackb:laser_gun\n!packb:mp5\n')
-    print(f'fixture 生成完成: {OUT}')
+    print(f'fixture ready: {OUT}')
 
 
 if __name__ == '__main__':

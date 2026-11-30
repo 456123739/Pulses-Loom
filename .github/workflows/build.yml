@@ -12,6 +12,9 @@ jobs:
   windows:
     name: Windows 单文件 exe
     runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -71,6 +74,8 @@ jobs:
   linux:
     name: Linux 单文件（附带验证）
     runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
 
