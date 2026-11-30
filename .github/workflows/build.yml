@@ -5,6 +5,9 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write   # 允许把 exe 附加到 Release
+
 jobs:
   windows:
     name: Windows 单文件 exe
