@@ -39,6 +39,23 @@ jobs:
           if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "不是合法的 PE 文件" }
           Write-Host "PE 头校验通过"
 
+      - name: Windows 冒烟测试（真实 exe 跑完整流程）
+        shell: pwsh
+        run: |
+          python tests/make_fixture.py
+          $args = @("--headless","--source","tests/fixture/tacz","--save","Summit",
+                    "--datapack","nrg_maincontrol","--saves-root","smoke",
+                    "--blacklist","tests/fixture/tacz/blacklist.txt","--quiet")
+          $proc = Start-Process -FilePath "dist/NTLG_LootGen.exe" -ArgumentList $args -Wait -PassThru
+          Write-Host "exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) { throw "exe 退出码 $($proc.ExitCode)" }
+          $dmr = "smoke/Summit/datapacks/nrg_maincontrol/data/firearms_loot_expansion/loot_tables/dmr.json"
+          if (-not (Test-Path $dmr)) { throw "缺少 dmr.json" }
+          $files = Get-ChildItem -Recurse smoke -Filter *.json | Where-Object { $_.Name -ne 'pack.mcmeta' }
+          Write-Host "冒烟产物: $($files.Count) 个 json"
+          if ($files.Count -lt 15) { throw "产物不足: $($files.Count)" }
+          Write-Host "Windows exe 全流程通过"
+
       - uses: actions/upload-artifact@v4
         with:
           name: NTLG_LootGen-windows
