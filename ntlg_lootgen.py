@@ -1,10 +1,13 @@
 """
- Minecraft x TaCZ 战利品表生成器 - NTLG Public v6 (Tkinter)
+ Minecraft x TaCZ 战利品表生成器 - NTLG Public v6.0.6 (Tkinter)
  完整版 - 所有功能完整
  作者: NimShade & DeepSeek
  创作日期: 26.9.25
- 版本号: NTLG Public v6
- v6 更新内容:
+ 版本号: NTLG Public v6.0.6
+ v6.0.6 更新内容:
+ 1. 修复重复枪包误判：只按枪械命名空间 + 内容哈希比对
+ 2. 共享目录（lrtactical）与杂项文件（desktop.ini）不再参与判定
+ v6 内容（保留）:
  1. 适配 TaCZ 1.2.0+ 新增的 dmr（射手步枪）枪械分类
  2. TYPE_MAPPING 增加 dmr / marksman_rifle 等别名
  3. 枪包扫描改为单次遍历，zip 直接内存解析（不再全量解压到磁盘）
@@ -29,6 +32,7 @@ if _sys.stdout is None:
 if _sys.stderr is None:
     _sys.stderr = open(os.devnull, 'w', encoding='utf-8')
 
+import hashlib
 import json
 import re
 import zipfile
@@ -871,78 +875,147 @@ def get_package_namespaces(package_path):
     return namespaces
 
 # ========== 精确检测重复枪包 ==========
+JUNK_FILES = {'desktop.ini', 'thumbs.db', '.ds_store'}
+# A pack is identified by its gun namespaces only. Attachment/melee-only namespaces are
+# shared helpers in many packs (for example data/lrtactical) and must never pair two packs.
+CONTENT_PREFIXES = ('index/guns/', 'data/guns/')
+SHARED_NAMESPACES = {'lrtactical', 'tacz', 'minecraft', 'forge'}
+
+
+def _is_junk(relative_path):
+    return os.path.basename(relative_path).lower() in JUNK_FILES
+
+
+def _read_pack_paths(package_path):
+    """Cheap first pass: {namespace: set(relative paths)} without reading file contents."""
+    index = {}
+    is_zip = package_path.lower().endswith('.zip')
+
+    def add(relative):
+        if _is_junk(relative):
+            return
+        parts = relative.split('/')
+        if len(parts) < 2:
+            return
+        index.setdefault(parts[0], set()).add('/'.join(parts[1:]))
+
+    if is_zip:
+        try:
+            with zipfile.ZipFile(package_path, 'r') as zf:
+                for name in zf.namelist():
+                    if name.endswith('/') or not name.startswith('data/'):
+                        continue
+                    add(name[len('data/'):])
+        except Exception:
+            return {}
+    else:
+        base = os.path.join(package_path, 'data')
+        if not os.path.isdir(base):
+            return {}
+        for root, _dirs, files in os.walk(base):
+            for name in files:
+                add(os.path.relpath(os.path.join(root, name), base).replace(os.sep, '/'))
+    return index
+
+
+def _hash_namespace(package_path, namespace, relatives):
+    """Second pass, only for packs that already share an identical file list."""
+    digests = {}
+    prefix = f'data/{namespace}/'
+    if package_path.lower().endswith('.zip'):
+        try:
+            with zipfile.ZipFile(package_path, 'r') as zf:
+                for relative in relatives:
+                    try:
+                        digests[relative] = hashlib.sha256(zf.read(prefix + relative)).hexdigest()
+                    except Exception:
+                        digests[relative] = None
+        except Exception:
+            return None
+    else:
+        base = os.path.join(package_path, 'data', namespace)
+        for relative in relatives:
+            try:
+                with open(os.path.join(base, relative.replace('/', os.sep)), 'rb') as handle:
+                    digests[relative] = hashlib.sha256(handle.read()).hexdigest()
+            except Exception:
+                digests[relative] = None
+    return tuple(sorted(digests.get(relative) for relative in relatives))
+
+
+def _content_namespaces(index):
+    """Gun namespaces only; shared helper namespaces never identify a pack."""
+    result = {}
+    for namespace, files in index.items():
+        if not namespace or namespace in SHARED_NAMESPACES:
+            continue
+        if any(relative.startswith(CONTENT_PREFIXES) for relative in files):
+            result[namespace] = files
+    return result
+
+
 def find_duplicate_packages(source_dir):
-    """
-    精确检测重复枪包
+    """Detect true duplicate gun packs.
+
+    A pack is only compared on its gun-content namespaces, and two packs are duplicates
+    only when the namespace file list AND every file hash match. Shared helper namespaces
+    (for example data/lrtactical) and stray files can no longer pair unrelated packs.
     """
     if not os.path.exists(source_dir):
         return {}, []
-    
+
     all_packages = []
-    for file in os.listdir(source_dir):
+    for file in sorted(os.listdir(source_dir)):
         if file.endswith('.zip'):
             all_packages.append(os.path.join(source_dir, file))
-    for item in os.listdir(source_dir):
+    for item in sorted(os.listdir(source_dir)):
         item_path = os.path.join(source_dir, item)
         if os.path.isdir(item_path) and not item.startswith('.') and item != 'tacz_default_gun':
-            data_path = os.path.join(item_path, 'data')
-            if os.path.exists(data_path):
+            if os.path.exists(os.path.join(item_path, 'data')):
                 all_packages.append(item_path)
     default_path = os.path.join(source_dir, 'tacz_default_gun')
-    if os.path.exists(default_path) and os.path.isdir(default_path):
-        if default_path not in all_packages:
-            all_packages.append(default_path)
-    
-    namespace_groups = {}
-    for p in all_packages:
-        ns_list = get_package_namespaces(p)
-        for ns in ns_list:
-            if ns not in namespace_groups:
-                namespace_groups[ns] = []
-            namespace_groups[ns].append(p)
-    
+    if os.path.isdir(default_path) and default_path not in all_packages:
+        all_packages.append(default_path)
+
+    paths = {p: _read_pack_paths(p) for p in all_packages}
+    content = {p: _content_namespaces(paths[p]) for p in all_packages}
+    pack_namespaces = {p: set(ns) for p, ns in content.items() if ns}
+
     duplicate_info = {}
-    supplement_packages = []
-    
-    for ns, packages in namespace_groups.items():
-        if len(packages) <= 1:
+    seen = set()
+    supplement = set()
+
+    for namespace in sorted({ns for namespaces in pack_namespaces.values() for ns in namespaces}):
+        owners = [p for p in all_packages if namespace in content.get(p, {})]
+        if len(owners) <= 1:
             continue
-        
-        package_files = {}
-        for p in packages:
-            files = get_namespace_file_structure(p, ns)
-            package_files[p] = files
-        
-        file_groups = {}
-        for p, files in package_files.items():
-            files_tuple = tuple(sorted(files))
-            if files_tuple not in file_groups:
-                file_groups[files_tuple] = []
-            file_groups[files_tuple].append(p)
-        
-        duplicates_in_ns = []
-        for files_tuple, group_packages in file_groups.items():
-            if len(group_packages) > 1:
-                main_pkg = group_packages[0]
-                dup_pkgs = group_packages[1:]
-                duplicates_in_ns.append((main_pkg, dup_pkgs))
-        
-        if duplicates_in_ns:
-            duplicate_package_set = set()
-            for main_pkg, dup_pkgs in duplicates_in_ns:
-                duplicate_package_set.add(main_pkg)
-                duplicate_package_set.update(dup_pkgs)
-            
-            for p in packages:
-                if p not in duplicate_package_set:
-                    supplement_packages.append(p)
-        else:
-            supplement_packages.extend(packages)
-        
-        if duplicates_in_ns:
-            duplicate_info[ns] = duplicates_in_ns
-    
+        supplement.update(owners)
+        by_structure = {}
+        for p in owners:
+            by_structure.setdefault(tuple(sorted(content[p][namespace])), []).append(p)
+
+        for signature, group in by_structure.items():
+            if len(group) <= 1:
+                continue
+            by_content = {}
+            for p in group:
+                digests = _hash_namespace(p, namespace, signature)
+                by_content.setdefault(digests, []).append(p)
+            for identical in by_content.values():
+                if len(identical) <= 1:
+                    continue
+                identical = sorted(identical)
+                main_pkg, copies = identical[0], identical[1:]
+                if main_pkg in seen:
+                    continue
+                duplicate_info.setdefault(namespace, []).append((main_pkg, copies))
+                seen.update(identical)
+
+    # A "supplement" is a pack that shares a namespace with another pack but differs in
+    # structure or content. Packs with unique namespaces are simply normal packs (as in v5).
+    supplement_packages = sorted(p for p in supplement if p not in seen and p != default_path)
     return duplicate_info, supplement_packages
+
 
 # ========== 删除文件到回收站 ==========
 def delete_to_recycle_bin(file_path):

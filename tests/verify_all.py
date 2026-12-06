@@ -88,6 +88,12 @@ def main():
     subprocess.run([sys.executable, os.path.join(HERE, 'make_fixture.py')], check=True)
     source = os.path.join(HERE, 'fixture', 'tacz')
 
+    # 1b) 重复包检测回归
+    result = subprocess.run([sys.executable, os.path.join(HERE, 'dup_repro.py')], capture_output=True, text=True)
+    print('重复检测:', (result.stdout.strip().splitlines() or ['(no output)'])[-1])
+    if result.returncode != 0:
+        failures.append('重复包误判未修复')
+
     # 2) v5 vs v6 回归
     result = subprocess.run([sys.executable, os.path.join(HERE, 'run_regression.py')], capture_output=True, text=True)
     print(result.stdout.strip().splitlines()[-1] if result.stdout.strip() else result.stderr[-400:])
