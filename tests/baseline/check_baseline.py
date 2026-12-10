@@ -1,0 +1,52 @@
+"""Fail if the current CLI no longer satisfies the v6.0.6 semantic baseline."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
+BASELINE = os.path.join(ROOT, "audit", "baseline", "v6.0.6_cli_fixture.json")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from capture_baseline import canonical_outputs  # noqa: E402
+
+
+def main() -> int:
+    expected = json.load(open(BASELINE, encoding="utf-8"))["outputs"]
+    if not os.path.isdir(FIXTURE):
+        subprocess.run([sys.executable, os.path.join(ROOT, "tests", "make_fixture.py")], check=True)
+    work = tempfile.mkdtemp(prefix="tlg-check-")
+    try:
+        cmd = [
+            sys.executable, os.path.join(ROOT, "ntlg_lootgen.py"), "--headless",
+            "--source", FIXTURE, "--save", "Baseline", "--datapack", "baseline",
+            "--saves-root", work, "--blacklist", os.path.join(FIXTURE, "blacklist.txt"), "--quiet",
+        ]
+        completed = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True)
+        if completed.returncode != 0:
+            print(completed.stdout)
+            print(completed.stderr, file=sys.stderr)
+            return 1
+        actual = canonical_outputs(work)
+        if actual == expected:
+            print(f"PASS: {len(actual)} outputs match the v6.0.6 semantic baseline")
+            return 0
+        print("FAIL: output drift against v6.0.6 semantic baseline")
+        for key in sorted(set(expected) | set(actual)):
+            if key not in expected:
+                print(f"  + {key}")
+            elif key not in actual:
+                print(f"  - {key}")
+            elif actual[key] != expected[key]:
+                print(f"  ~ {key}")
+        return 1
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,90 @@
+"""Black-box smoke test for the modern customtkinter entry point.
+
+Runs the real start button path (not just run_processing) against the synthetic
+fixture, and asserts that the existing output contract is preserved.
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
+
+
+def main() -> int:
+    if not os.environ.get("DISPLAY"):
+        print("SKIP: no DISPLAY for GUI smoke test")
+        return 0
+    spec = importlib.util.spec_from_file_location("tlg_modern_smoke", os.path.join(ROOT, "ntlg_lootgen.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    work = tempfile.mkdtemp(prefix="tlg-modern-ui-")
+    try:
+        module.SAVES_ROOT_OVERRIDE = os.path.join(work, "saves")
+        datapack = os.path.join(module.SAVES_ROOT_OVERRIDE, "Summit", "datapacks", "nrg_maincontrol")
+        os.makedirs(os.path.join(datapack, "data"), exist_ok=True)
+        with open(os.path.join(datapack, "pack.mcmeta"), "w", encoding="utf-8") as handle:
+            handle.write('{"pack":{"pack_format":15,"description":"modern smoke"}}')
+
+        app = module.LootTableGeneratorGUI()
+        app.source_dir = FIXTURE
+        app.blacklist_file_path = os.path.join(FIXTURE, "blacklist.txt")
+        app.blacklist_file_var.set(app.blacklist_file_path)
+        app.current_save.set("Summit")
+        app.current_datapack.set("nrg_maincontrol")
+        app.update_output_paths()
+        state: dict = {"done": False, "error": None}
+
+        # Regression: the v6 callback passed the event tuple as a single arg.
+        app.is_processing = True
+        app.update_progress(("extract_start", "probe.zip", 3, 1))
+        if app._progress.get("total") != 3:
+            print("FAIL: tuple-form progress event was not unpacked")
+            return 1
+        app.is_processing = False
+
+        def poll():
+            if app.is_processing:
+                app.root.after(120, poll)
+                return
+            state["done"] = True
+            state["guns"] = len(app.all_gun_results)
+            state["attachments"] = len(app.all_attachment_items)
+            state["types"] = sorted(app.type_loot_tables)
+            state["status"] = app.status_label.cget("text")
+            state["packages"] = app.total_packages
+            state["processed"] = app.total_processed
+            app.root.after(150, app.root.destroy)
+
+        app.start_processing()
+        app.root.after(200, poll)
+        app.root.after(30000, app.root.destroy)  # safety timeout
+        app.root.mainloop()
+
+        expected_types = {"dmr", "mg", "rifle", "rpg", "shotgun", "smg", "sniper"}
+        problems = []
+        if not state.get("done"):
+            problems.append("GUI did not finish within 30s")
+        if state.get("guns") != 11:
+            problems.append(f"expected 11 guns, got {state.get('guns')}")
+        if state.get("attachments") != 7:
+            problems.append(f"expected 7 attachments, got {state.get('attachments')}")
+        if set(state.get("types", [])) != expected_types:
+            problems.append(f"type tables differ: {state.get('types')}")
+        if state.get("packages") != 3 or state.get("processed") != 3:
+            problems.append(f"package progress did not complete: {state.get('processed')}/{state.get('packages')}")
+        print("modern start result:", state)
+        print("problems:", problems or "无")
+        return 1 if problems else 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

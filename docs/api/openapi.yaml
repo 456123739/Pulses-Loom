@@ -1,0 +1,646 @@
+openapi: 3.1.0
+info:
+  title: Pulses Loom Local API
+  version: 0.1.0-draft
+  description: |
+    Pulses Loom 本地 API 草案。服务仅监听 127.0.0.1，除 /health 外都需要 Bearer token。
+    这是 Phase 0 的契约设计，不是当前 v6 已实现的服务。
+servers:
+  - url: http://127.0.0.1:{port}/api/v1
+    variables:
+      port:
+        default: "0"
+        description: 启动时由系统分配
+security:
+  - bearerAuth: []
+tags:
+  - name: system
+  - name: workspace
+  - name: packs
+  - name: jobs
+  - name: reports
+  - name: settings
+paths:
+  /health:
+    get:
+      summary: 健康检查
+      security: []
+      responses:
+        "200":
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string }
+  /system/info:
+    get:
+      summary: 运行时信息
+      responses:
+        "200":
+          description: 版本/平台/数据目录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemInfo"
+  /workspace:
+    get:
+      summary: 当前工作区
+      responses:
+        "200":
+          description: 工作区
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /workspace/open:
+    post:
+      summary: 打开并校验工作区
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+      responses:
+        "200":
+          description: 校验结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Preflight"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /saves:
+    get:
+      summary: 存档列表
+      responses:
+        "200":
+          description: 存档
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Save"
+  /saves/{save}/datapacks:
+    get:
+      summary: 数据包列表
+      parameters:
+        - $ref: "#/components/parameters/SaveName"
+      responses:
+        "200":
+          description: 数据包
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Datapack"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /datapacks:
+    post:
+      summary: 创建数据包
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [save, name]
+              properties:
+                save: { type: string }
+                name: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+                description: { type: string, maxLength: 256 }
+      responses:
+        "201":
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Datapack"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /packs/scan:
+    post:
+      summary: 只扫描，不生成
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "200":
+          description: 扫描结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /packs/duplicates:
+    post:
+      summary: 重复包检测，只返回候选组，不删除
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "200":
+          description: 重复组与补充包
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DuplicateResult"
+  /jobs:
+    post:
+      summary: 创建生成任务
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobRequest"
+      responses:
+        "202":
+          description: 已接受
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /jobs/{job_id}:
+    get:
+      summary: 任务快照
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: 任务
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /jobs/{job_id}/events:
+    get:
+      summary: 任务事件流（SSE）
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+        - name: Last-Event-ID
+          in: header
+          schema: { type: string }
+      responses:
+        "200":
+          description: text/event-stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /jobs/{job_id}/cancel:
+    post:
+      summary: 请求取消任务
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "202":
+          description: 已请求取消
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /jobs/{job_id}/report:
+    get:
+      summary: 任务详细报告
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: 报告
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /reports:
+    get:
+      summary: 历史报告
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: 报告摘要列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportSummary"
+  /reports/{report_id}:
+    get:
+      summary: 单个历史报告
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 报告
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /reports/{report_id}/export:
+    get:
+      summary: 导出报告
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, markdown, csv], default: json }
+      responses:
+        "200":
+          description: 导出文件
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /settings:
+    get:
+      summary: 读取设置
+      responses:
+        "200":
+          description: 设置
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      summary: 更新设置
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: 更新后的设置
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+  /reveal:
+    post:
+      summary: 在系统文件管理器中打开受控路径
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string, description: 工作区内相对路径 }
+      responses:
+        "204":
+          description: 已打开
+        "400":
+          $ref: "#/components/responses/BadRequest"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+  parameters:
+    SaveName:
+      name: save
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9._ -]{1,128}$" }
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    BadRequest:
+      description: 请求不合法
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: 状态冲突
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    SystemInfo:
+      type: object
+      required: [version, platform, python, data_dir]
+      properties:
+        version: { type: string }
+        platform: { type: string }
+        python: { type: string }
+        data_dir: { type: string }
+        webview: { type: string, nullable: true }
+    Workspace:
+      type: object
+      required: [root, saves, tacz, mods]
+      properties:
+        root: { type: string }
+        saves: { type: string }
+        tacz: { type: string }
+        mods: { type: string, nullable: true }
+        default_pack_present: { type: boolean }
+        writable: { type: boolean }
+    Preflight:
+      type: object
+      required: [workspace, checks, ok]
+      properties:
+        workspace:
+          $ref: "#/components/schemas/Workspace"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Check"
+        ok: { type: boolean }
+    Check:
+      type: object
+      required: [code, status, message]
+      properties:
+        code: { type: string }
+        status: { type: string, enum: [pass, warn, fail] }
+        message: { type: string }
+        details: { type: object, additionalProperties: true }
+    Save:
+      type: object
+      required: [name, path]
+      properties:
+        name: { type: string }
+        path: { type: string }
+        datapack_count: { type: integer }
+        modified_at: { type: string, format: date-time, nullable: true }
+    Datapack:
+      type: object
+      required: [name, path, pack_format]
+      properties:
+        name: { type: string }
+        path: { type: string }
+        pack_format: { type: integer, nullable: true }
+        description: { type: string, nullable: true }
+    ScanRequest:
+      type: object
+      required: [source]
+      properties:
+        source: { type: string, description: 工作区内的 tacz 目录 }
+        include_default_pack: { type: boolean, default: true }
+        threads: { type: integer, minimum: 1, maximum: 32, default: 4 }
+    ScanResult:
+      type: object
+      required: [packages, guns, attachments, melees, packs, issues]
+      properties:
+        packages: { type: integer }
+        guns: { type: integer }
+        attachments: { type: integer }
+        melees: { type: integer }
+        by_type:
+          type: object
+          additionalProperties: { type: integer }
+        by_attachment_type:
+          type: object
+          additionalProperties: { type: integer }
+        packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackSummary"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    PackSummary:
+      type: object
+      required: [name, path, kind, guns, attachments, melees, status]
+      properties:
+        name: { type: string }
+        path: { type: string }
+        kind: { type: string, enum: [zip, folder, default] }
+        namespaces:
+          type: array
+          items: { type: string }
+        guns: { type: integer }
+        attachments: { type: integer }
+        melees: { type: integer }
+        status: { type: string, enum: [normal, duplicate, supplement, failed] }
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    DuplicateResult:
+      type: object
+      required: [groups, supplements]
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicateGroup"
+        supplements:
+          type: array
+          items:
+            type: string
+    DuplicateGroup:
+      type: object
+      required: [namespace, candidates, recommended_keep]
+      properties:
+        namespace: { type: string }
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicateCandidate"
+        recommended_keep: { type: string, nullable: true }
+    DuplicateCandidate:
+      type: object
+      required: [path, name, size, modified_at]
+      properties:
+        path: { type: string }
+        name: { type: string }
+        size: { type: integer }
+        modified_at: { type: string, format: date-time, nullable: true }
+        reason: { type: string, nullable: true }
+    CreateJobRequest:
+      type: object
+      required: [source, save, datapack, options]
+      properties:
+        source: { type: string }
+        save: { type: string }
+        datapack: { type: string }
+        options:
+          $ref: "#/components/schemas/GenerationOptions"
+    GenerationOptions:
+      type: object
+      properties:
+        include_main: { type: boolean, default: true }
+        include_types: { type: boolean, default: true }
+        include_attachments: { type: boolean, default: true }
+        include_melee: { type: boolean, default: true }
+        lrtactical: { type: boolean, default: true }
+        threads: { type: integer, minimum: 1, maximum: 32, default: 4 }
+        blacklist_path: { type: string, nullable: true }
+        stale_policy:
+          type: string
+          enum: [replace, merge, keep]
+          default: replace
+        legacy_extract: { type: boolean, default: false }
+    Job:
+      type: object
+      required: [id, status, created_at, progress]
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [queued, preflighting, running, cancelling, cancelled, succeeded, failed]
+        stage: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+        progress:
+          $ref: "#/components/schemas/Progress"
+        report_id: { type: string, nullable: true }
+        error:
+          $ref: "#/components/schemas/Issue"
+    Progress:
+      type: object
+      required: [done, total]
+      properties:
+        done: { type: integer }
+        total: { type: integer }
+        current: { type: string, nullable: true }
+        stage: { type: string, nullable: true }
+    Issue:
+      type: object
+      required: [code, severity, message]
+      properties:
+        code: { type: string }
+        severity: { type: string, enum: [info, warning, error] }
+        subject: { type: string, nullable: true }
+        message: { type: string }
+        pack: { type: string, nullable: true }
+        details: { type: object, additionalProperties: true }
+    ReportSummary:
+      type: object
+      required: [id, status, created_at, counts]
+      properties:
+        id: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+    Report:
+      type: object
+      required: [id, status, counts, files, issues]
+      properties:
+        id: { type: string }
+        status: { type: string }
+        version: { type: string }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+        by_type:
+          type: object
+          additionalProperties: { type: integer }
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutputFile"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+        packs:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackSummary"
+    OutputFile:
+      type: object
+      required: [path, sha256, bytes]
+      properties:
+        path: { type: string }
+        sha256: { type: string }
+        bytes: { type: integer }
+        entries: { type: integer }
+    Settings:
+      type: object
+      properties:
+        theme: { type: string, enum: [system, dark, light], default: dark }
+        language: { type: string, enum: [zh-CN, en-US], default: zh-CN }
+        default_workspace: { type: string, nullable: true }
+        recent_workspaces:
+          type: array
+          items: { type: string }
+        defaults:
+          $ref: "#/components/schemas/GenerationOptions"

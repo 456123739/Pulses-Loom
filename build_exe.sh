@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Linux/macOS 单文件构建（Windows 请双击 build_exe.bat）
+# Pulses Loom Linux/macOS one-file build.
 set -e
 cd "$(dirname "$0")"
 python3 -m venv .venv 2>/dev/null || true
-.venv/bin/pip install --quiet --upgrade pyinstaller
-.venv/bin/pyinstaller --noconfirm --clean NTLG-v6.spec
-echo "完成: dist/NTLG-v6"
+.venv/bin/python -m pip install --quiet --upgrade pyinstaller==6.22.3
+.venv/bin/python -m PyInstaller --noconfirm --clean Pulses-Loom.spec
+echo "完成: dist/Pulses-Loom"

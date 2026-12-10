@@ -1,134 +1,142 @@
-# NTLG Public v6 · Minecraft x TaCZ 战利品表生成器
+# Pulses Loom · TaCZ 战利品表工作台
 
-把 TaCZ（永恒枪械工坊：零）枪包扫描成**战利品表**数据包：枪械主表 + 按枪种附表 + 配件副表 + 近战武器表。
-原作者：NimShade & DeepSeek。本仓库为 v6（独立项目，含回归测试与无界面模式）。
+> 由 **Pulses0 Studio** 出品  
+> 版本：**v1.0.0**（由 NTLG Public v6.0.6 升级并更名，版本号重置）
 
-## v6 变更（相对 v5）
+Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 Minecraft 1.20.1 加载**的战利品表数据包：枪械主表、按枪种附表、配件副表与近战武器表。
 
-### 1. 适配 TaCZ 1.2.0 新增枪种 `dmr`（射手步枪 / Marksman Rifle）
+界面已从 Tkinter 迁移到 **CustomTkinter 6.0.0**，保留 v6 的扫描、分类、黑名单、重复检测和输出格式；所有处理仍然在本机完成。
 
-TaCZ 1.2.0 把 **MK14、Tactical SKS、SPR-15HB**（以及默认包里的 `m1866`、`scar_mk20`）划入新的
-**Marksman Rifle** 分类，枪械 index JSON 里的 `type` 是 **`dmr`**（已从 `tacz-forge-1.20.1-1.2.0.jar`
-的默认枪包逐个核对：`m1866 / mk14 / scar_mk20 / sks_tactical / spr15hb` 共 5 把）。
+## v1.0.0 更新
 
-v5 的 `GUN_TYPES` 没有 `dmr`，这些枪会被判成「无有效类型」——主表里仍然有，但**不会进入任何枪种附表**。
-v6 的处理：
+### 1. 全新工作台 UI
 
-| 位置 | 变更 |
-| --- | --- |
-| `GUN_TYPES` | 新增 `dmr`（顺序：`shotgun, mg, sniper, rifle, dmr, pistol, smg, rpg`） |
-| `TYPE_MAPPING` | 新增 `dmr / marksman / marksman_rifle / designated_marksman_rifle / designated_marksman → dmr` |
-| 产物 | 新增 `data/firearms_loot_expansion/loot_tables/dmr.json`（结构与其它枪种表一致，`rolls=1`） |
+- 明亮、克制的「层叠纸 + 冷色仪器」视觉；不使用纯黑大底。
+- 三套配色：**Ink 水墨**（默认）、**Frost 霜银**、**Celadon 青瓷**。
+- 抬升卡片、可按主按钮、凹槽式输入、分段选择、toast、数字递增等细节。
+- 主操作「开始生成」固定在首屏「目标与输出」卡片；高级设置与完整控制台改为右侧抽屉，减少主界面噪音。
+- 日志/问题双视图；最近活动保留在首屏，完整控制台按需打开。
 
-配件：核对 1.2.0 的 `AttachmentType` 枚举只有 **SCOPE / MUZZLE / STOCK / GRIP / LASER / EXTENDED_MAG**（+NONE），
-与 v5 的 `ATTACHMENT_TYPES` 一致，**没有新增分类**；`ATTACHMENT_ROLLS` 权重不变。
-代码里预留了 `ATTACHMENT_TYPE_ALIASES`（默认为空，保持 v5 行为），将来出现写法差异可在那里加映射。
+### 2. 行为保持不变
 
-### 2. 处理效率
+- 输出路径、文件名、`pack.mcmeta` 的 `pack_format=15`、NBT 字段、权重、`rolls` 与 v6 一致。
+- `--headless` 旧参数保留；`ntlg_lootgen.py` 仍可作为兼容入口。
+- v5/v6 回归、CLI 快/慢路径、GUI 全流程、真实 Valorant 枪包测试均通过。
 
-| 优化 | 说明 |
-| --- | --- |
-| zip 内存解析 | 不再把整包解压到磁盘，直接读 zip 成员；`NTLG_LEGACY_EXTRACT=1`（或 `--legacy-extract`）可回退 v5 行为 |
-| 单次遍历 | 原来 4 个 `os.walk`（guns / index / melee / attachments）合并为一次遍历 |
-| JSON 解析快路径 | 先 `json.loads`，失败才回退「去注释再解析」；结果与 v5 一致 |
-| 黑名单预编译 | `BlacklistIndex`（精确集合 + 通配前缀 + 反选集合），语义与 `is_blacklisted` 完全相同 |
-| 结果保序 | 并行处理仍多线程，但按提交顺序合并，输出顺序可复现 |
+### 3. 产品改名
 
-实测（`tests/bench.py`，30 个 zip 包 × 40 枪 + 20 配件，共 1200 枪 / 600 配件，4 线程）：
+- 产品名：**Pulses Loom**
+- 出品：**Pulses0 Studio**
+- 版本号重置为 **v1.0.0**；旧版本历史完整保留在 `CHANGELOG.md`。
+- 新入口：`pulses_loom.py`；旧入口 `ntlg_lootgen.py` 继续可用。
 
-```
-v5: 1.33s   v6: 0.29s   加速 4.6x
-```
+## 运行
 
-纯文件夹枪包（无 zip）时约 1.7x（省掉重复遍历与多余 JSON 清洗）。真实整合包里枪包更大、zip 更多，差距会更明显。
-
-### 3. 修复重复枪包误判（v6.0.6）
-
-旧逻辑（v5 起就有）会把任意 `data/<名字>/` 当作命名空间、只比文件路径列表，于是：
-
-* 两个无关枪包只要都带 `data/lrtactical/index/melee/*.json` → 被判成“主包 + 副本”；
-* 包里夹带的 `desktop.ini` / `Thumbs.db` / `.DS_Store` → 造出假命名空间；
-* 路径相同但内容不同（不同版本的同名包）→ 也被算作重复。
-
-现在只按**枪械命名空间**（含 `index/guns/` 或 `data/guns/`）识别包，先比路径、**只有路径一致才读内容算 sha256**，
-内容不同即归为“补充包”；共享命名空间与杂项文件不参与判定。回归用例：`tests/dup_repro.py`。
-
-### 4. 无界面模式（新增）
+### 源码运行
 
 ```bash
-python ntlg_lootgen.py --headless \
-  --source  <整合包>/tacz \
-  --save    Summit --datapack nrg_maincontrol \
-  [--saves-root <自定义 saves 目录>] [--threads 4] \
-  [--blacklist 黑名单.txt] [--no-lrtactical] [--legacy-extract] \
+python pulses_loom.py
+# 或旧入口
+python ntlg_lootgen.py
+```
+
+程序按运行目录查找：
+
+```
+<程序目录>/
+├── saves/
+├── tacz/
+└── mods/
+```
+
+把 `pulses_loom.py` / exe 放在整合包目录旁边即可。
+
+### 无界面模式
+
+```bash
+python pulses_loom.py --headless \
+  --source <整合包>/tacz \
+  --save Summit --datapack nrg_maincontrol \
+  [--saves-root <自定义 saves>] [--threads 4] \
+  [--blacklist 黑名单.txt] [--no-lrtactical] \
   [--report report.json] [--quiet]
 ```
 
-GUI 行为、日志文案、产物路径与 v5 完全一致（除版本号与新增 `dmr` 相关内容）。
+## 构建
 
-## 下载（单文件 exe）
+Windows：
 
-最新发布：**v6.0.5** → [`NTLG-v6.exe`](https://github.com/456123739/ntlg-tacz-lootgen/releases/latest)
-（Windows x64，构建产物以 Release 页为准，sha256 `19c4c5c294442db1cd0789d4425c5d90b72e3b02d695b670d52730f988def485`，
-由 GitHub Actions 在 `windows-latest` 上构建，并**在 CI 里真实运行 exe 跑完整流程**后上传）。
-
-国内网络直连 GitHub 经常超时，可用加速前缀（详见 [docs/GITHUB-ACCEL.md](docs/GITHUB-ACCEL.md)）：
-
-```bash
-# 公开仓库：直接拼前缀
-curl -L -o NTLG-v6.exe \
-  "https://v4.gh-proxy.org/https://github.com/456123739/ntlg-tacz-lootgen/releases/download/v6.0.5/NTLG-v6.exe"
-
-# 私有仓库：走资产 API + token（本项目当前为私有）
-TOKEN=$(gh auth token)
-ASSET_ID=$(gh api repos/456123739/ntlg-tacz-lootgen/releases/tags/v6.0.5 \
-             --jq '.assets[] | select(.name=="NTLG-v6.exe") | .id')
-curl -L --retry 2 -o NTLG-v6.exe \
-  -H "Authorization: token $TOKEN" -H "Accept: application/octet-stream" \
-  "https://v4.gh-proxy.org/https://api.github.com/repos/456123739/ntlg-tacz-lootgen/releases/assets/$ASSET_ID"
+```bat
+build_exe.bat
 ```
 
-工作区里还有现成脚本 `tools/ghfetch.sh`（自动带 token、校验大小、打印 sha256）。
+Linux/macOS：
 
-## 打包成单文件可执行程序
+```bash
+./build_exe.sh
+```
 
-仓库自带 `NTLG-v6.spec`（onefile + windowed + tkinter hidden imports），已在本机用
-PyInstaller 6.22.3 验证可成功构建（Linux 侧产物 13 MB 单文件，`--headless` 跑通完整流程）。
+产物：
 
-* **Windows**：双击 `build_exe.bat` → 自动 `pip install pyinstaller` 并产出 `NTLG-v6.exe`
-  （单文件、无控制台、免安装；exe 与 `saves/`、`tacz/` 同级即可用）。
-* **Linux/macOS**：`./build_exe.sh` → `dist/NTLG-v6`。
+- Windows：`dist/Pulses-Loom.exe`（单文件、无控制台）
+- Linux/macOS：`dist/Pulses-Loom`
 
-> 为什么不能直接给 Windows 的 exe：PyInstaller 只能为「当前操作系统」生成引导器（PE 引导器
-> 是 Windows 二进制），Linux 上无法交叉编译出 Windows exe。spec 与脚本已就绪，
-> 在 Windows 上双击一次即得同样的单文件程序。
+构建会使用 `Pulses-Loom.spec`，自动收集 `vendor/customtkinter` 的 assets。
 
-## 使用方法（GUI）
+## 主题
 
-1. 把程序放在整合包目录旁，确保 `saves/` 与 `tacz/` 在其运行目录下（`tacz/` 里放枪包 zip/文件夹与 `tacz_default_gun`）；
-2. 启动 `python ntlg_lootgen.py`；
-3. 选择存档与数据包（或点「创建新数据包」），勾选要生成的内容；
-4. 点开始。产物写入
-   `saves/<存档>/datapacks/<数据包>/data/{random_game,firearms_loot_expansion,attachments_loot_expansion}/loot_tables/`。
+启动时通过环境变量切换：
 
-黑名单支持：`namespace:item`、`namespace:*`、`!namespace:item`（反选白名单）。
+```bash
+PULSES_LOOM_THEME=ink       # 水墨纸（默认）
+PULSES_LOOM_THEME=frost     # 霜银冷色
+PULSES_LOOM_THEME=celadon   # 青瓷
+```
+
+三套主题使用同一布局与业务逻辑，可对比截图见 `docs/audit/UI_VARIANTS.md`。
 
 ## 测试
 
 ```bash
-python tests/make_fixture.py      # 生成合成枪包（含 dmr / 未知类型 / 缺弹药 / 超限弹药 / 注释 JSON）
-python tests/run_regression.py    # v5 vs v6 输出对比：除新增 dmr.json 外必须完全一致
-python tests/bench.py             # 处理耗时对比
+python tests/make_fixture.py
+python tests/run_regression.py       # v5/v6 回归
+python tests/dup_repro.py            # 重复检测
+python tests/baseline/check_baseline.py
+DISPLAY=:99 python tests/verify_all.py
+
+# 统一入口
+python tests/run_all.py
 ```
 
-`tests/_v5_original.py` 是 v5 原始脚本（只读对照用）。
+`tests/real_pack_smoke.py` 会使用工作区中的真实 Valorant 枪包做可选冒烟测试；路径不存在时跳过。
 
 ## 目录
 
 ```
-ntlg_lootgen.py       主程序（GUI + CLI）
-tests/make_fixture.py 合成枪包生成器
-tests/run_regression.py  v5/v6 回归对比
-tests/bench.py        性能对比
-tests/_v5_original.py v5 原始脚本（对照基线）
+pulses_loom.py           # 新入口
+ntlg_lootgen.py          # v6 业务核心 + 兼容入口
+tlg_ui/                  # CustomTkinter 工作台
+vendor/                  # customtkinter/darkdetect/packaging（离线）
+tests/                   # 回归、基线、GUI、真实枪包
+docs/                    # 审计、架构、计划、UI 纲要
+audit/                   # 审计产物与截图
+Pulses-Loom.spec         # 新打包配置
+NTLG-v6.spec             # v6 旧打包配置（保留）
 ```
+
+## 文档
+
+- [现状审计](docs/audit/AUDIT.md)
+- [UI 三版本对比](docs/audit/UI_VARIANTS.md)
+- [行为契约](docs/architecture/BEHAVIOR_CONTRACT.md)
+- [目标架构](docs/architecture/TARGET_ARCHITECTURE.md)
+- [UI/UX 纲要](docs/architecture/UI_UX_BRIEF.md)
+- [升级路线图](docs/plan/UPGRADE_ROADMAP.md)
+
+## 致谢与许可
+
+- 原始 NTLG Public v5/v6：NimShade & DeepSeek
+- Pulses Loom 升级：Pulses0 Studio
+- CustomTkinter：Tom Schimansky，MIT License；vendor 许可证见 `vendor/licenses/`
+
+本仓库当前未附项目实施许可证；再分发前请确认授权。

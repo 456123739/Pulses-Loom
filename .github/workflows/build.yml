@@ -3,104 +3,104 @@ name: build
 on:
   push:
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write   # 允许把 exe 附加到 Release
+  contents: write
 
 jobs:
+  test:
+    name: Regression / baseline
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Tk
+        run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
+      - name: Run verification
+        run: |
+          python -m pip install --upgrade pip
+          xvfb-run -a python tests/run_all.py
+
   windows:
-    name: Windows 单文件 exe
+    name: Windows single-file exe
     runs-on: windows-latest
     env:
       PYTHONIOENCODING: utf-8
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: 安装 PyInstaller
+      - name: Install PyInstaller
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyinstaller==6.22.3
-
-      - name: 构建 NTLG-v6.exe
-        run: python -m PyInstaller --noconfirm --clean NTLG-v6.spec
-
-      - name: 校验产物
+      - name: Build
+        run: python -m PyInstaller --noconfirm --clean Pulses-Loom.spec
+      - name: Verify
         shell: pwsh
         run: |
-          $exe = "dist/NTLG-v6.exe"
-          if (-not (Test-Path $exe)) { throw "构建失败：找不到 $exe" }
+          $exe = "dist/Pulses-Loom.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
           $size = (Get-Item $exe).Length
-          Write-Host "exe 大小: $size bytes"
-          if ($size -lt 5MB) { throw "exe 过小，疑似构建不完整" }
+          Write-Host "size: $size bytes"
+          if ($size -lt 5MB) { throw "exe too small" }
           $bytes = [System.IO.File]::ReadAllBytes($exe)[0..1]
-          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "不是合法的 PE 文件" }
-          Write-Host "PE 头校验通过"
-
-      - name: Windows 冒烟测试（真实 exe 跑完整流程）
-        shell: pwsh
-        run: |
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "not a PE file" }
           python tests/make_fixture.py
           $args = @("--headless","--source","tests/fixture/tacz","--save","Summit",
                     "--datapack","nrg_maincontrol","--saves-root","smoke",
                     "--blacklist","tests/fixture/tacz/blacklist.txt","--quiet")
-          $proc = Start-Process -FilePath "dist/NTLG-v6.exe" -ArgumentList $args -Wait -PassThru
-          Write-Host "exit code: $($proc.ExitCode)"
-          if ($proc.ExitCode -ne 0) { throw "exe 退出码 $($proc.ExitCode)" }
-          $dmr = "smoke/Summit/datapacks/nrg_maincontrol/data/firearms_loot_expansion/loot_tables/dmr.json"
-          if (-not (Test-Path $dmr)) { throw "缺少 dmr.json" }
-          $files = Get-ChildItem -Recurse smoke -Filter *.json | Where-Object { $_.Name -ne 'pack.mcmeta' }
-          Write-Host "冒烟产物: $($files.Count) 个 json"
-          if ($files.Count -lt 15) { throw "产物不足: $($files.Count)" }
-          Write-Host "Windows exe 全流程通过"
-
+          $proc = Start-Process -FilePath $exe -ArgumentList $args -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "exit code $($proc.ExitCode)" }
+          $json = (Get-ChildItem -Recurse smoke -Filter *.json | Where-Object { $_.Name -ne 'pack.mcmeta' }).Count
+          Write-Host "json files: $json"
+          if ($json -lt 15) { throw "too few outputs: $json" }
+          Write-Host "Windows smoke passed"
       - uses: actions/upload-artifact@v4
         with:
-          name: NTLG-v6-windows
-          path: dist/NTLG-v6.exe
+          name: Pulses-Loom-windows
+          path: dist/Pulses-Loom.exe
           if-no-files-found: error
-
-      - name: 附加到 Release
+      - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/NTLG-v6.exe
+          files: dist/Pulses-Loom.exe
 
   linux:
-    name: Linux 单文件（附带验证）
+    name: Linux single-file
     runs-on: ubuntu-latest
     env:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
-      - name: 安装 Tk
+      - name: Install Tk
         run: sudo apt-get update && sudo apt-get install -y python3-tk xvfb
-
-      - name: 构建
+      - name: Build
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyinstaller==6.22.3
-          python -m PyInstaller --noconfirm --clean NTLG-v6.spec
-
-      - name: 冒烟测试（无头 + 合成枪包）
+          python -m PyInstaller --noconfirm --clean Pulses-Loom.spec
+      - name: Smoke
         run: |
           python tests/make_fixture.py
-          xvfb-run -a ./dist/NTLG-v6 --headless --source tests/fixture/tacz \
+          xvfb-run -a ./dist/Pulses-Loom --headless --source tests/fixture/tacz \
             --save Summit --datapack nrg_maincontrol --saves-root /tmp/out \
             --blacklist tests/fixture/tacz/blacklist.txt --quiet
           test -f /tmp/out/Summit/datapacks/nrg_maincontrol/data/firearms_loot_expansion/loot_tables/dmr.json
-
       - uses: actions/upload-artifact@v4
         with:
-          name: NTLG-v6-linux
-          path: dist/NTLG-v6
+          name: Pulses-Loom-linux
+          path: dist/Pulses-Loom

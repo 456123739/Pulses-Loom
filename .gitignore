@@ -1,7 +1,32 @@
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Build outputs
+build/
+dist/
+Pulses-Loom.exe
+*.spec.bak
+
+# Test artifacts
 tests/fixture/
 tests/out/
 tests/bench_work/
 tests/verify_work/
-dist/
+tests/dup_work/
+tests/e2e_dup/
+smoke/
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Future frontend / tooling
+node_modules/
+frontend/dist/

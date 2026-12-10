@@ -1,5 +1,31 @@
 # 变更记录
 
+## Pulses Loom v1.0.0 (2026-12-10)
+
+### 产品
+- 软件更名为 **Pulses Loom**，由 **Pulses0 Studio** 出品；因升级重置版本号为 v1.0.0。
+- 新入口 `pulses_loom.py`；`ntlg_lootgen.py` 保留为兼容入口与 v6 业务核心。
+- 新打包配置 `Pulses-Loom.spec`；`NTLG-v6.spec` 仅保留用于旧版对照。
+
+### UI
+- Tkinter/ttk → **CustomTkinter 6.0.0**（vendored，离线可用）。
+- 新工作台：首屏「目标与输出」大号主按钮、内容开关、运行状态、最近活动。
+- 抬升卡片（三层短阴影）、可按主按钮、凹槽输入、分段选择、toast、数字递增。
+- 高级设置与完整控制台改为右侧抽屉；主界面不显示日志墙。
+- 三套主题：Ink / Frost / Celadon，通过 `TLG_THEME` 切换。
+- 启动时 NRG 适配改为非阻塞提示；NRG 变为带说明的预设行。
+- 真实枪包 GUI 冒烟：Valorant 枪包 10 枪 / 4 配件，输出与 CLI 一致。
+
+### 保持
+- v6 输出路径、JSON 结构、NBT、权重、rolls、`pack_format=15` 不变（`pack.mcmeta` 仅更新产品描述）。
+- 旧 CLI 参数、v5/v6 回归、重复检测、黑名单语义不变。
+- 不自动删除重复包（新 UI 安全模式只提示）。
+
+### 测试
+- `tests/run_all.py` 统一回归 + 基线 + GUI + 真实枪包冒烟。
+- `tests/baseline/check_baseline.py`：15 个产物的语义基线。
+- 三套主题截图：`docs/audit/UI_VARIANTS.md`。
+
 ## v6.0.6 (2026-12-06)
 
 ### 修复

@@ -1,0 +1,54 @@
+# -*- mode: python ; coding: utf-8 -*-
+# Pulses Loom v1.0.0 — the UI is customtkinter; the processing core is the
+# audited v6 implementation in ntlg_lootgen.py.
+from PyInstaller.utils.hooks import collect_data_files
+
+block_cipher = None
+
+datas = collect_data_files('customtkinter')
+# Keep the vendored packages available to the package loader on all platforms.
+datas += [('vendor/customtkinter/assets', 'vendor/customtkinter/assets')]
+
+a = Analysis(
+    ['pulses_loom.py'],
+    pathex=['.', 'vendor'],
+    binaries=[],
+    datas=datas,
+    hiddenimports=[
+        'tkinter', 'tkinter.ttk', 'tkinter.scrolledtext', 'tkinter.filedialog',
+        'tkinter.messagebox', 'tkinter.font',
+        'customtkinter', 'darkdetect', 'packaging',
+        'tlg_ui', 'tlg_ui.theme', 'tlg_ui.components', 'tlg_ui.modern_gui',
+    ],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=['numpy', 'pandas', 'matplotlib', 'PIL', 'test', 'unittest'],
+    win_no_prefer_redirects=False,
+    win_private_assemblies=False,
+    cipher=block_cipher,
+    noarchive=False,
+)
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    [],
+    name='Pulses-Loom',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    runtime_tmpdir=None,
+    console=False,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)

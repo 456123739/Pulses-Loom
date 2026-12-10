@@ -1,0 +1,206 @@
+"""Visual language for TLG's modern desktop UI.
+
+The palette is deliberately mostly monochrome: warm white surfaces, near-black
+ink, one restrained industrial-orange signal colour.  It borrows the quiet
+confidence of Apple product UI and the functional, high-contrast instrumentation
+of hard science-fiction control rooms.
+"""
+from __future__ import annotations
+
+import tkinter.font as tkfont
+
+
+class Palette:
+    # Canvas / surfaces
+    BG = "#F2F0EA"
+    SURFACE = "#FBFAF6"
+    SURFACE_ALT = "#F7F4ED"
+    SURFACE_SUNKEN = "#ECE8DF"
+
+    # Ink
+    INK = "#20221E"
+    INK_SOFT = "#4D5049"
+    MUTED = "#7C7F76"
+    MUTED_LIGHT = "#A4A69C"
+
+    # Lines
+    HAIRLINE = "#DED9CE"
+    HAIRLINE_STRONG = "#C8C2B6"
+
+    # Signal colours
+    SIGNAL = "#A74432"
+    SIGNAL_HOVER = "#873427"
+    SIGNAL_SOFT = "#F5E8E3"
+    INFO = "#315B63"
+    INFO_SOFT = "#E7EFF0"
+    SUCCESS = "#3F6B54"
+    SUCCESS_SOFT = "#E8F0EA"
+    WARNING = "#93602F"
+    WARNING_SOFT = "#F4EBDD"
+    DANGER = "#9E3B32"
+    DANGER_SOFT = "#F5E5E2"
+
+    # Dark console
+    CONSOLE = "#262722"
+    CONSOLE_ALT = "#30312B"
+    CONSOLE_TEXT = "#F3F1EA"
+    CONSOLE_MUTED = "#A5A79E"
+    CONSOLE_LINE = "#4A4B44"
+
+    # Raised surfaces (ink-wash paper / cool alloy / celadon glaze)
+    SHADOW = "#D9D3C6"
+    SHADOW_1 = "#D4CCBE"
+    SHADOW_2 = "#DDD6C8"
+    SHADOW_3 = "#E5DFD4"
+    HIGHLIGHT = "#FFFFFF"
+
+
+PALETTES = {
+    # Warm rice paper, charcoal ink, vermilion seal. The default.
+    "ink": {
+        "BG": "#F2F0EA", "SURFACE": "#FBFAF6", "SURFACE_ALT": "#F7F4ED",
+        "SURFACE_SUNKEN": "#ECE8DF", "INK": "#20221E", "INK_SOFT": "#4D5049",
+        "MUTED": "#7C7F76", "MUTED_LIGHT": "#A4A69C",
+        "HAIRLINE": "#DED9CE", "HAIRLINE_STRONG": "#C8C2B6",
+        "SIGNAL": "#A74432", "SIGNAL_HOVER": "#873427", "SIGNAL_SOFT": "#F5E8E3",
+        "INFO": "#315B63", "INFO_SOFT": "#E7EFF0",
+        "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#E8F0EA",
+        "WARNING": "#93602F", "WARNING_SOFT": "#F4EBDD",
+        "DANGER": "#9E3B32", "DANGER_SOFT": "#F5E5E2",
+        "CONSOLE": "#262722", "CONSOLE_ALT": "#30312B",
+        "CONSOLE_TEXT": "#F3F1EA", "CONSOLE_MUTED": "#A5A79E",
+        "CONSOLE_LINE": "#4A4B44", "SHADOW": "#D9D3C6", "SHADOW_1": "#CEC5B6", "SHADOW_2": "#D8D0C1", "SHADOW_3": "#E2DCCF", "HIGHLIGHT": "#FFFFFF",
+    },
+    # Cool mist, graphite and steel blue. More instrument-panel than paper.
+    "frost": {
+        "BG": "#EEF1F4", "SURFACE": "#F9FBFD", "SURFACE_ALT": "#F2F6FA",
+        "SURFACE_SUNKEN": "#E3E9F0", "INK": "#16202B", "INK_SOFT": "#3E4C5A",
+        "MUTED": "#748394", "MUTED_LIGHT": "#9BA8B5",
+        "HAIRLINE": "#D3DDE6", "HAIRLINE_STRONG": "#B9C7D4",
+        "SIGNAL": "#2F6F8F", "SIGNAL_HOVER": "#245A74", "SIGNAL_SOFT": "#E3EFF5",
+        "INFO": "#2B6F8E", "INFO_SOFT": "#E6F1F7",
+        "SUCCESS": "#3D7460", "SUCCESS_SOFT": "#E8F2EE",
+        "WARNING": "#9A6A2E", "WARNING_SOFT": "#F6EEDF",
+        "DANGER": "#A94C46", "DANGER_SOFT": "#F7E7E5",
+        "CONSOLE": "#1E2832", "CONSOLE_ALT": "#273542",
+        "CONSOLE_TEXT": "#EDF3F8", "CONSOLE_MUTED": "#A2B1C0",
+        "CONSOLE_LINE": "#405262", "SHADOW": "#CCD7E1", "SHADOW_1": "#BCCDDB", "SHADOW_2": "#C9D8E5", "SHADOW_3": "#D6E2ED", "HIGHLIGHT": "#FFFFFF",
+    },
+    # Pale celadon glaze, deep green ink, restrained bronze.
+    "celadon": {
+        "BG": "#EEF2EC", "SURFACE": "#F9FBF6", "SURFACE_ALT": "#F0F5ED",
+        "SURFACE_SUNKEN": "#E1E9DD", "INK": "#1B2B27", "INK_SOFT": "#42534D",
+        "MUTED": "#72857D", "MUTED_LIGHT": "#9AACA2",
+        "HAIRLINE": "#D2DED4", "HAIRLINE_STRONG": "#B8C9BE",
+        "SIGNAL": "#7A5A3A", "SIGNAL_HOVER": "#64462E", "SIGNAL_SOFT": "#F0E8DF",
+        "INFO": "#4B6E68", "INFO_SOFT": "#E8F0ED",
+        "SUCCESS": "#4A735A", "SUCCESS_SOFT": "#E9F2EC",
+        "WARNING": "#946A36", "WARNING_SOFT": "#F4EDE1",
+        "DANGER": "#9A4A45", "DANGER_SOFT": "#F4E7E4",
+        "CONSOLE": "#24302B", "CONSOLE_ALT": "#303D37",
+        "CONSOLE_TEXT": "#EEF3EC", "CONSOLE_MUTED": "#A5B3AA",
+        "CONSOLE_LINE": "#4B5D52", "SHADOW": "#D0DDD4", "SHADOW_1": "#BCCFC2", "SHADOW_2": "#CAD9CE", "SHADOW_3": "#D8E4DA", "HIGHLIGHT": "#FFFFFF",
+    },
+}
+
+
+def apply_theme(name: str) -> str:
+    """Apply one of the shipped palettes to the shared Palette class."""
+    palette = PALETTES.get(name)
+    if palette is None:
+        palette = PALETTES["ink"]
+        name = "ink"
+    for key, value in palette.items():
+        setattr(Palette, key, value)
+    return name
+
+
+class TypeBook:
+    """Resolve platform fonts without assuming a specific OS."""
+
+    def __init__(self, root):
+        families = set(tkfont.families(root))
+        self.ui = self._pick(
+            families,
+            ["SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Segoe UI",
+             "Helvetica Neue", "Helvetica", "Arial", "Noto Sans", "Droid Sans Fallback"],
+            "TkDefaultFont",
+        )
+        self.mono = self._pick(
+            families,
+            ["SF Mono", "JetBrains Mono", "Cascadia Code", "Consolas",
+             "Menlo", "Noto Sans Mono", "DejaVu Sans Mono"],
+            "TkFixedFont",
+        )
+        self.cjk = self._pick(
+            families,
+            ["PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei",
+             "Noto Sans CJK SC", "Source Han Sans SC", "Droid Sans Fallback"],
+            self.ui,
+        )
+
+    @staticmethod
+    def _pick(families, preferred, fallback):
+        for name in preferred:
+            if name in families:
+                return name
+        return fallback
+
+    def font(self, size=13, weight="normal", mono=False, cjk=False):
+        family = self.mono if mono else (self.cjk if cjk else self.ui)
+        return (family, size, weight)
+
+
+# 4/8 rhythm
+S1, S2, S3, S4, S5, S6 = 4, 8, 12, 16, 24, 32
+RADIUS_SM = 4
+RADIUS_MD = 8
+RADIUS_LG = 12
+
+
+def flat_button_kwargs(kind="primary"):
+    """Shared button styling, kept here so every control feels related."""
+    if kind == "primary":
+        return dict(
+            fg_color=Palette.INK,
+            hover_color="#34362F",
+            text_color=Palette.SURFACE,
+            border_width=0,
+            corner_radius=RADIUS_SM,
+        )
+    if kind == "signal":
+        return dict(
+            fg_color=Palette.SIGNAL,
+            hover_color=Palette.SIGNAL_HOVER,
+            text_color=Palette.SURFACE,
+            border_width=1,
+            border_color=Palette.SIGNAL_HOVER,
+            corner_radius=RADIUS_SM,
+        )
+    if kind == "secondary":
+        return dict(
+            fg_color=Palette.SURFACE,
+            hover_color=Palette.SURFACE_ALT,
+            text_color=Palette.INK,
+            border_color=Palette.HAIRLINE_STRONG,
+            border_width=1,
+            corner_radius=RADIUS_SM,
+        )
+    if kind == "ghost":
+        return dict(
+            fg_color="transparent",
+            hover_color=Palette.SURFACE_SUNKEN,
+            text_color=Palette.INK_SOFT,
+            border_width=0,
+            corner_radius=RADIUS_SM,
+        )
+    if kind == "danger":
+        return dict(
+            fg_color=Palette.DANGER_SOFT,
+            hover_color="#FEE4E2",
+            text_color=Palette.DANGER,
+            border_color="#FDA29B",
+            border_width=1,
+            corner_radius=RADIUS_SM,
+        )
+    raise ValueError(kind)
