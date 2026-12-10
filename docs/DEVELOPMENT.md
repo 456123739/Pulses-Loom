@@ -135,7 +135,7 @@ Windows：
 build_exe.bat
 ```
 
-注意：`build_exe.bat` 与 `NTLG-v6.spec` 目前是两套参数，Phase 1 会统一；在这之前，发布构建优先用 spec（CI 也使用 spec）。
+注意：新构建使用 `Pulses-Loom.spec`，`build_exe.bat`/`build_exe.sh` 与 CI 已统一调用 spec；`NTLG-v6.spec` 仅保留用于旧版对照。
 
 ## 8. Git 约定
 

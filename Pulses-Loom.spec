@@ -7,7 +7,7 @@ block_cipher = None
 
 datas = collect_data_files('customtkinter')
 # Keep the vendored packages available to the package loader on all platforms.
-datas += [('vendor/customtkinter/assets', 'vendor/customtkinter/assets')]
+datas += [('vendor/customtkinter/assets', 'vendor/customtkinter/assets'), ('assets', 'assets')]
 
 a = Analysis(
     ['pulses_loom.py'],

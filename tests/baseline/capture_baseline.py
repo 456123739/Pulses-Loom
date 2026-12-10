@@ -47,8 +47,10 @@ def canonical_outputs(root: str) -> dict:
                     entries.append({"name": entry.get("name"), "weight": entry.get("weight"), "tag": nbt})
                 entries.sort(key=lambda item: (item["tag"] or "", item["name"] or ""))
                 pools.append({"rolls": pool.get("rolls"), "entries": entries})
+            # Raw file hashes are intentionally excluded: package/file order
+            # can vary by filesystem, while the game-facing contract is the
+            # semantic pool content.
             outputs[os.path.relpath(path, root).replace(os.sep, "/")] = {
-                "sha256": sha256_file(path),
                 "type": payload.get("type"),
                 "pools": pools,
             }

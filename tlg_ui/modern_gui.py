@@ -13,6 +13,8 @@ import threading
 import time
 import traceback
 from datetime import datetime
+from pathlib import Path
+import tkinter as tk
 from tkinter import filedialog
 
 import customtkinter as ctk
@@ -46,6 +48,19 @@ from .theme import (
 CREATE_DATAPACK_LABEL = "＋ 创建新数据包"
 
 
+def _asset_path(core, filename: str) -> str | None:
+    """Find an asset in dev, source and PyInstaller one-file layouts."""
+    candidates = [
+        Path(getattr(core, "get_runtime_path")()) / "assets" / filename,
+        Path(__file__).resolve().parent.parent / "assets" / filename,
+        Path(getattr(__import__("sys"), "_MEIPASS", "")) / "assets" / filename,
+    ]
+    for path in candidates:
+        if path.is_file():
+            return str(path)
+    return None
+
+
 class ModernLootTableGUI:
     """customtkinter implementation with the same public surface as the old GUI."""
 
@@ -60,10 +75,29 @@ class ModernLootTableGUI:
 
         self.root = ctk.CTk(fg_color=Palette.BG)
         self.root.title(f"{self.app_name} — TaCZ Loot Generator")
+        icon_ico = _asset_path(core, "pulses-loom.ico")
+        icon_png = _asset_path(core, "pulses-loom-symbol-128.png")
+        try:
+            if icon_ico:
+                self.root.iconbitmap(icon_ico)
+            elif icon_png:
+                icon_img = tk.PhotoImage(file=icon_png)
+                self.root.iconphoto(True, icon_img)
+                self._icon_image = icon_img
+        except Exception:
+            pass
         self.root.geometry("1200x760")
         self.root.minsize(1000, 720)
 
         self.fonts = TypeBook(self.root)
+        self._logo_images = {}
+        for key, resource in (("header", "pulses-loom-symbol-48.png"),):
+            path = _asset_path(core, resource)
+            if path:
+                try:
+                    self._logo_images[key] = tk.PhotoImage(file=path)
+                except Exception:
+                    self._logo_images[key] = None
         self.log_queue: queue.Queue = queue.Queue()
         self.ui_queue: queue.Queue = queue.Queue()
         self.is_processing = False
@@ -207,7 +241,7 @@ class ModernLootTableGUI:
         ):
             ctk.CTkButton(
                 nav, text=text, width=46, height=36,
-                font=self.fonts.font(8, "bold", mono=True),
+                font=self.fonts.font(9, "bold", mono=True),
                 command=command, **flat_button_kwargs("ghost"),
             ).pack(pady=5)
 
@@ -229,14 +263,19 @@ class ModernLootTableGUI:
 
         mark = ctk.CTkFrame(header, fg_color="transparent", corner_radius=0)
         mark.grid(row=0, column=0, sticky="w")
+        mark.grid_columnconfigure(1, weight=1)
+        if self._logo_images.get("header"):
+            ctk.CTkLabel(
+                mark, image=self._logo_images["header"], text="", width=48, height=48,
+            ).grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 10))
         ctk.CTkLabel(
             mark, text="PULSES LOOM", font=self.fonts.font(22, "bold", mono=True),
             text_color=Palette.INK, anchor="w",
-        ).grid(row=0, column=0, sticky="w")
+        ).grid(row=0, column=1, sticky="w")
         ctk.CTkLabel(
             mark, text="PULSES0 STUDIO  /  TA CZ WORKBENCH", anchor="w",
-            font=self.fonts.font(8, "bold", mono=True), text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(0, 2))
+            font=self.fonts.font(9, "bold", mono=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=1, sticky="w", pady=(0, 2))
 
         right = ctk.CTkFrame(header, fg_color="transparent", corner_radius=0)
         right.grid(row=0, column=2, sticky="e")
@@ -407,8 +446,8 @@ class ModernLootTableGUI:
         head.grid_columnconfigure(0, weight=1)
         SectionHeader(head, self.fonts, "02", "生成内容").grid(row=0, column=0, sticky="ew")
         ctk.CTkButton(
-            head, text="高级设置  ↗", width=104, height=28,
-            font=self.fonts.font(9, "bold", cjk=True), command=self.open_advanced,
+            head, text="高级设置  ↗", width=110, height=30,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.open_advanced,
             **flat_button_kwargs("ghost"),
         ).grid(row=0, column=1, sticky="e")
 
@@ -531,8 +570,8 @@ class ModernLootTableGUI:
         head.grid_columnconfigure(0, weight=1)
         SectionHeader(head, self.fonts, "04", "最近活动").grid(row=0, column=0, sticky="ew")
         ctk.CTkButton(
-            head, text="控制台  ↗", width=110, height=32,
-            font=self.fonts.font(9, "bold", cjk=True), command=self.open_console,
+            head, text="控制台  ↗", width=116, height=34,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.open_console,
             **flat_button_kwargs("ghost"),
         ).grid(row=0, column=1, sticky="e")
 
@@ -586,6 +625,7 @@ class ModernLootTableGUI:
             **flat_button_kwargs("secondary"),
         )
         self.stop_button.grid(row=0, column=3, padx=(0, 14))
+        self.stop_button.grid_remove()
 
     def _build_drawer(self):
         self.drawer = SlideDrawer(self.root, self.fonts, width=440, title="CONSOLE")
@@ -1447,6 +1487,7 @@ class ModernLootTableGUI:
         self.status_label.configure(text="正在准备")
         self.current_label.configure(text="当前 · 正在准备")
         self.start_button.configure(state="disabled", text="正在生成…")
+        self.stop_button.grid()
         self.stop_button.configure(state="normal", text="停止")
         self._set_header_state("RUNNING / LOCAL", Palette.SUCCESS)
         self._start_pulse()
@@ -1491,6 +1532,7 @@ class ModernLootTableGUI:
         self._stop_pulse()
         self.start_button.configure(state="normal", text="开始生成  ↗")
         self.stop_button.configure(state="disabled", text="停止")
+        self.stop_button.grid_remove()
         if self._started_at is not None:
             seconds = max(0, int(time.monotonic() - self._started_at))
             self.elapsed_label.configure(text=f"ELAPSED {seconds // 60:02d}:{seconds % 60:02d}")
