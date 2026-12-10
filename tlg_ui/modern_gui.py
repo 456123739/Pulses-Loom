@@ -69,7 +69,7 @@ class ModernLootTableGUI:
     def __init__(self, core):
         self.core = core
         self.app_name = getattr(core, "APP_NAME", "Pulses Loom")
-        self.app_version = getattr(core, "APP_VERSION", "1.0.0")
+        self.app_version = getattr(core, "APP_VERSION", "1.1.0")
         self.app_author = getattr(core, "APP_AUTHOR", "Pulses0 Studio")
         self.theme_name = apply_theme(os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME", "ink")))
         ctk.set_appearance_mode("light")

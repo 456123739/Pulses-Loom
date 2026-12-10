@@ -1,9 +1,9 @@
 """
- Pulses Loom v1.0.0 · TaCZ 战利品表生成器（Tkinter 兼容入口）
+ Pulses Loom v1.1.0 · TaCZ 战利品表生成器（Tkinter 兼容入口）
  完整版 - 所有功能完整
  作者: NimShade & DeepSeek
  创作日期: 26.9.25
- 版本号: Pulses Loom v1.0.0（由 NTLG Public v6.0.6 升级改名）
+ 版本号: Pulses Loom v1.1.0（由 NTLG Public v6.0.6 升级改名）
  v6.0.6 更新内容:
  1. 修复重复枪包误判：只按枪械命名空间 + 内容哈希比对
  2. 共享目录（lrtactical）与杂项文件（desktop.ini）不再参与判定
@@ -86,7 +86,7 @@ from tlg.domain.duplicates import (
 
 # ==================== 产品信息 ====================
 APP_NAME = "Pulses Loom"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_AUTHOR = "Pulses0 Studio"
 APP_DESCRIPTION = "TaCZ loot table workbench"
 
@@ -1925,7 +1925,7 @@ class LootTableGeneratorGUI:
 
         self.log_text.delete(1.0, tk.END)
         self.log("=" * 60)
-        self.log("开始处理流程 - Pulses Loom v1.0.0")
+        self.log("开始处理流程 - Pulses Loom v1.1.0")
         self.log("=" * 60)
         self.log(f"程序运行目录: {self.runtime_path}")
         self.log(f"源目录: {self.source_dir}")
@@ -2116,7 +2116,7 @@ class LootTableGeneratorGUI:
             if self.melee_loot_table_path:
                 self.log(f"  ✓ melee.json (近战武器战利品表)", "SUCCESS")
             self.log("\n" + "=" * 60)
-            self.log("Pulses Loom v1.0.0 运行完成", "SUCCESS")
+            self.log("Pulses Loom v1.1.0 运行完成", "SUCCESS")
             self.log("Pulses0 Studio · Pulses Loom", "SUCCESS")
             self.log("=" * 60)
             self.finish_processing(True, "处理完成")

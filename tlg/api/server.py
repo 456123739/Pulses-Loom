@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from ..models import ScanSummary
+from ..version import __version__
 from ..service import LootService, ServiceError
 from ..jobs import JobManager
 
@@ -106,7 +107,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if path == f"{API_PREFIX}/health":
-            self._json({"status": "ok", "version": "1.0.0"})
+            self._json({"status": "ok", "version": __version__})
             return
         if not self._require_auth():
             return
@@ -173,7 +174,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         workspace = self.app.service.workspace()
         return {
             "name": "Pulses Loom",
-            "version": "1.0.0",
+            "version": __version__,
             "platform": sys.platform,
             "workspace": workspace.to_dict(),
             "api": {"prefix": API_PREFIX, "auth": bool(self.app.token)},

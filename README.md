@@ -1,12 +1,20 @@
 # Pulses Loom · TaCZ 战利品表工作台
 
 > 由 **Pulses0 Studio** 出品  
-> 版本：**v1.0.0**（由 NTLG Public v6.0.6 升级并更名，版本号重置）  
-> 发布页：[GitHub Releases · v1.0.0](https://github.com/456123739/Pulses-Loom/releases/tag/v1.0.0)
+> 版本：**v1.1.0**（由 NTLG Public v6.0.6 升级并更名；v1.0.0 为上一稳定版）  
+> 发布页：[GitHub Releases · v1.1.0](https://github.com/456123739/Pulses-Loom/releases/tag/v1.1.0)
 
 Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 Minecraft 1.20.1 加载**的战利品表数据包：枪械主表、按枪种附表、配件副表与近战武器表。
 
 界面已从 Tkinter 迁移到 **CustomTkinter 6.0.0**，保留 v6 的扫描、分类、黑名单、重复检测和输出格式；所有处理仍然在本机完成。
+
+## v1.1.0 更新
+
+- 新增 UI 无关的 `tlg.service.LootService` 与 `tlg.domain` 纯规则层；
+- GUI 工作区、枪包枚举、重复包、生成主路径统一走服务；
+- 新增本地 HTTP API（工作区/扫描/任务/取消）与契约测试；
+- 新增「枪包清单」只读预检页；
+- 保持 v1.0.0 的游戏输出契约。
 
 ## v1.0.0 更新
 
@@ -36,7 +44,7 @@ Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 
 
 - 产品名：**Pulses Loom**
 - 出品：**Pulses0 Studio**
-- 版本号重置为 **v1.0.0**；旧版本历史完整保留在 `CHANGELOG.md`。
+- v1.0.0 版本号重置；旧版本历史完整保留在 `CHANGELOG.md`。
 - 新入口：`pulses_loom.py`；旧入口 `ntlg_lootgen.py` 继续可用。
 
 ## 运行

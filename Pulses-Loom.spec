@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Pulses Loom v1.0.0 — the UI is customtkinter; the processing core is the
+# Pulses Loom v1.1.0 — the UI is customtkinter; the processing core is the
 # audited v6 implementation in ntlg_lootgen.py.
 from PyInstaller.utils.hooks import collect_data_files
 
