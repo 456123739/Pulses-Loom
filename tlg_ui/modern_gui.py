@@ -1441,7 +1441,7 @@ class ModernLootTableGUI:
             elif progress_type == "overall":
                 done, total = int(args[0]), int(args[1])
                 p["total"] = total
-                p["done"] = done
+                p["done"] = max(p["done"], done)
                 p["stage"] = f"SCANNING / {done:02d} OF {total:02d}"
             elif progress_type == "partial":
                 p["guns"], p["attachments"], p["melee"] = int(args[0]), int(args[1]), int(args[2])
