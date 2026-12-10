@@ -52,6 +52,28 @@ import time
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+# Phase 1 domain split: pure catalog/parsing/blacklist rules live in tlg.domain.
+from tlg.domain.catalog import (
+    ATTACHMENT_ROLLS,
+    ATTACHMENT_TYPES,
+    ATTACHMENT_TYPE_ALIASES,
+    GUN_TYPES,
+    TYPE_MAPPING,
+    normalize_attachment_type,
+)
+from tlg.domain.parsing import (
+    clean_json_content,
+    determine_fire_mode,
+    extract_ammo_data_from_content,
+    parse_json_text,
+)
+from tlg.domain.blacklist import (
+    BlacklistIndex,
+    compile_blacklist,
+    is_blacklisted,
+    load_blacklist_from_file,
+)
+
 # ==================== 产品信息 ====================
 APP_NAME = "Pulses Loom"
 APP_VERSION = "1.0.0"
@@ -73,54 +95,6 @@ except ImportError:
     print("警告: Tkinter不可用，将使用控制台版本")
 
 # ==================== 常量定义 ====================
-
-# TaCZ 1.2.0 起新增 dmr（Designated Marksman Rifle / 射手步枪）
-GUN_TYPES = ["shotgun", "mg", "sniper", "rifle", "dmr", "pistol", "smg", "rpg"]
-ATTACHMENT_TYPES = ["grip", "muzzle", "extended_mag", "laser", "stock", "scope"]
-ATTACHMENT_ROLLS = {
-    "scope": 9,
-    "laser": 1,
-    "grip": 2,
-    "muzzle": 2,
-    "extended_mag": 2,
-    "stock": 2
-}
-TYPE_MAPPING = {
-    "shotgun": "shotgun",
-    "machinegun": "mg",
-    "machine_gun": "mg",
-    "sniper": "sniper",
-    "sniper_rifle": "sniper",
-    "rifle": "rifle",
-    "assault_rifle": "rifle",
-    "pistol": "pistol",
-    "handgun": "pistol",
-    "smg": "smg",
-    "submachine_gun": "smg",
-    "rpg": "rpg",
-    "rocket_launcher": "rpg",
-    "launcher": "rpg",
-    # ---- TaCZ 1.2.0+ 射手步枪 ----
-    "dmr": "dmr",
-    "marksman": "dmr",
-    "marksman_rifle": "dmr",
-    "designated_marksman_rifle": "dmr",
-    "designated_marksman": "dmr"
-}
-
-# 配件类型别名表：TaCZ 1.2.0 的 AttachmentType 只有 6 种（scope/muzzle/stock/grip/laser/extended_mag），
-# 与 v5 的 ATTACHMENT_TYPES 完全一致，因此这里默认留空（保持 v5 行为）。
-# 如果某个枪包自定义了写法（如 "sight"），可以在这里加映射；注意 TACZ 本体不认这些写法，
-# 映射后生成的条目在游戏里可能无法正常加载，需自行确认。
-ATTACHMENT_TYPE_ALIASES = {}
-
-
-def normalize_attachment_type(value):
-    """把配件 JSON 里的 type 归一化成 ATTACHMENT_TYPES 里的写法；未知类型原样返回。"""
-    if not value:
-        return None
-    lowered = str(value).strip().lower()
-    return ATTACHMENT_TYPE_ALIASES.get(lowered, lowered)
 
 # ==================== 核心功能函数 ====================
 
@@ -195,52 +169,6 @@ def create_datapack(save_name, datapack_name):
     except Exception as e:
         return False, f"创建数据包失败: {e}"
 
-def load_blacklist_from_file(blacklist_path):
-    entries = []
-    try:
-        if os.path.exists(blacklist_path):
-            with open(blacklist_path, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-                for line in lines:
-                    entry = line.strip()
-                    if entry and not entry.startswith('#'):
-                        entries.append(entry)
-        return entries
-    except Exception as e:
-        print(f"加载黑名单文件失败: {e}")
-        return []
-
-def is_blacklisted(item_id, blacklist_entries):
-    """
-    检查任何ID（枪械/近战/投掷物/配件）是否在黑名单中
-    支持：
-    - 精确匹配：namespace:item
-    - 命名空间通配符：namespace:*
-    - 反选：!namespace:item（白名单）
-    """
-    if not blacklist_entries:
-        return False
-    if not item_id:
-        return False
-    # 先检查反选（白名单）
-    for entry in blacklist_entries:
-        if entry.startswith('!'):
-            target = entry[1:]
-            if target == item_id:
-                return False
-    # 再检查黑名单
-    for entry in blacklist_entries:
-        if entry.startswith('!'):
-            continue
-        if entry.endswith(':*'):
-            namespace = entry[:-2]
-            if item_id.startswith(f"{namespace}:"):
-                return True
-        else:
-            if entry == item_id:
-                return True
-    return False
-
 def get_loot_table_paths(save_name, datapack_name):
     saves_dir = get_saves_directory()
     base_path = os.path.join(saves_dir, save_name, "datapacks", datapack_name, "data")
@@ -250,100 +178,6 @@ def get_loot_table_paths(save_name, datapack_name):
         "attachment": os.path.join(base_path, "attachments_loot_expansion", "loot_tables"),
         "melee": os.path.join(base_path, "random_game", "loot_tables")
     }
-
-def parse_json_text(content):
-    """先按标准 JSON 解析（绝大多数文件没有注释），失败再回退到去注释清洗。
-
-    两条路径对“带注释的文件”结果一致；对“无注释文件”直接解析更快。
-    """
-    if content is None:
-        return None
-    try:
-        return json.loads(content)
-    except Exception:
-        pass
-    try:
-        return json.loads(clean_json_content(content))
-    except Exception:
-        return None
-
-
-def clean_json_content(content):
-    lines = content.split('\n')
-    cleaned_lines = []
-    for line in lines:
-        stripped_line = line.strip()
-        if not stripped_line.startswith('//') and stripped_line != '':
-            cleaned_lines.append(line)
-    return '\n'.join(cleaned_lines)
-
-def extract_ammo_data_from_content(content):
-    try:
-        extended_mag_value = None
-        ammo_value = None
-        bullet_value = None
-        extended_mag_pattern = r'"extended_mag_ammo_amount"\s*:\s*\[\s*(\d+)'
-        extended_mag_match = re.search(extended_mag_pattern, content)
-        if extended_mag_match:
-            extended_mag_value = int(extended_mag_match.group(1))
-        ammo_pattern = r'"ammo_amount"\s*:\s*(\d+)'
-        ammo_match = re.search(ammo_pattern, content)
-        if ammo_match:
-            ammo_value = int(ammo_match.group(1))
-        if ammo_value is None:
-            ammo_pattern2 = r'ammo_amount\s*:\s*(\d+)'
-            ammo_match2 = re.search(ammo_pattern2, content)
-            if ammo_match2:
-                ammo_value = int(ammo_match2.group(1))
-        final_ammo = None
-        if extended_mag_value is not None and ammo_value is not None:
-            final_ammo = min(extended_mag_value, ammo_value)
-        elif extended_mag_value is not None:
-            final_ammo = extended_mag_value
-        elif ammo_value is not None:
-            final_ammo = ammo_value
-        if final_ammo is None:
-            bullet_pattern = r'"bullet_amount"\s*:\s*(\d+)'
-            bullet_match = re.search(bullet_pattern, content)
-            if bullet_match:
-                bullet_value = int(bullet_match.group(1))
-                final_ammo = bullet_value
-        if final_ammo is not None:
-            if final_ammo > 9999 or final_ammo < 0:
-                return 0, True
-            else:
-                return final_ammo, False
-        return None, False
-    except Exception:
-        return None, False
-
-def determine_fire_mode(content):
-    cleaned_content = clean_json_content(content)
-    content_upper = cleaned_content.upper()
-    auto_pattern = r'"fire_mode"\s*:\s*\[[^\]]*"AUTO"[^\]]*\]'
-    auto_match = re.search(auto_pattern, content_upper, re.IGNORECASE)
-    if auto_match:
-        return "AUTO", False
-    burst_pattern = r'"fire_mode"\s*:\s*\[[^\]]*"BURST"[^\]]*\]'
-    burst_match = re.search(burst_pattern, content_upper, re.IGNORECASE)
-    if burst_match:
-        return "BURST", False
-    semi_pattern = r'"fire_mode"\s*:\s*\[[^\]]*"SEMI"[^\]]*\]'
-    semi_match = re.search(semi_pattern, content_upper, re.IGNORECASE)
-    if semi_match:
-        return "SEMI", False
-    has_fire_mode = '"fire_mode"' in cleaned_content
-    if has_fire_mode:
-        if 'AUTO' in content_upper:
-            return "AUTO", False
-        elif 'BURST' in content_upper:
-            return "BURST", False
-        elif 'SEMI' in content_upper:
-            return "SEMI", False
-        else:
-            return "SEMI", True
-    else:
-        return "SEMI", True
 
 def find_gun_data_files_in_folder(folder_path):
     gun_data_files_by_namespace = {}
@@ -518,44 +352,6 @@ def load_index_files_from_folder(folder_path):
         return {}, [], f"加载index文件时发生错误: {e}"
 
 # ==================== 枪包扫描（v6：单次遍历 / zip 内存解析） ====================
-
-class BlacklistIndex:
-    """黑名单的预编译形式：语义与 is_blacklisted(list) 完全一致，但每次匹配是 O(1) 查表。"""
-
-    __slots__ = ('exact', 'wildcards', 'negations')
-
-    def __init__(self, entries):
-        self.exact = set()
-        self.wildcards = []
-        self.negations = set()
-        for entry in entries or []:
-            if not entry:
-                continue
-            if entry.startswith('!'):
-                self.negations.add(entry[1:])
-            elif entry.endswith(':*'):
-                self.wildcards.append(entry[:-2])
-            else:
-                self.exact.add(entry)
-
-    def matches(self, item_id):
-        if not item_id:
-            return False
-        if item_id in self.negations:
-            return False
-        if item_id in self.exact:
-            return True
-        for namespace in self.wildcards:
-            if item_id.startswith(namespace + ':'):
-                return True
-        return False
-
-
-def compile_blacklist(entries):
-    if isinstance(entries, BlacklistIndex):
-        return entries
-    return BlacklistIndex(entries)
-
 
 def _classify_pack_entry(dir_parts, filename):
     """按所在目录 + 文件名判断条目类型。

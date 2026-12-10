@@ -64,6 +64,7 @@ def main() -> int:
     results.append(("syntax", syntax_check()))
     results.append(("fixture", run("fixture", [PY, "tests/make_fixture.py"])))
     results.append(("baseline", run("semantic baseline", [PY, "tests/baseline/check_baseline.py"])))
+    results.append(("domain", run("domain contract", [PY, "tests/domain_contract.py"])))
     results.append(("service", run("application service contract", [PY, "tests/service_contract.py"])))
     results.append(("api", run("local API contract", [PY, "tests/api_contract.py"])))
 
