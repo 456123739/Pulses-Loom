@@ -1,38 +1,14 @@
 {
-  "generated_at": "2026-12-10T16:04:05.550566+00:00",
+  "generated_at": "2026-12-10T16:11:59.952136+00:00",
   "project": "Pulses Loom",
   "version": "Pulses Loom v1.0.0",
   "git": {
     "branch": "pulses-loom/v1",
-    "commit": "81c7358364f3fd45f8d0ba00f2ea9438aa75d207",
+    "commit": "dd0cffbbf95063eadd39b343714a328cd1093582",
     "status_porcelain": [
-      "M CHANGELOG.md",
-      " M Pulses-Loom.spec",
-      " M README.md",
-      " D audit/baseline/v6.0.6_cli_fixture.json",
-      " M audit/gui-1000x760.png",
-      " M audit/gui-binary.png",
-      " M audit/gui-final.png",
-      " M docs/DEVELOPMENT.md",
-      " M docs/architecture/BEHAVIOR_CONTRACT.md",
-      " M docs/architecture/UI_UX_BRIEF.md",
-      " M docs/audit/AUDIT.md",
-      " M ntlg_lootgen.py",
-      " M scripts/audit_snapshot.py",
-      " M tests/baseline/capture_baseline.py",
-      " M tests/baseline/check_baseline.py",
-      " M tests/modern_ui_smoke.py",
-      " M tlg_ui/components.py",
-      " M tlg_ui/modern_gui.py",
-      " M tlg_ui/theme.py",
-      "?? audit/REVIEW_ACTIONS.md",
-      "?? audit/baseline/v1.0.0_cli_fixture.json",
-      "?? audit/gui-complete.png",
-      "?? audit/gui-empty.png",
-      "?? audit/review-functional.md",
-      "?? audit/review-ux.md"
+      "M scripts/audit_snapshot.py"
     ],
-    "tracked_files": 156
+    "tracked_files": 161
   },
   "source": {
     "file": "ntlg_lootgen.py",
@@ -125,7 +101,7 @@
     }
   },
   "artifacts": {
-    "linux_exe": "dc46ae182ddbf85293bb558e474fb7743a7f7c7a2332b01530837b6538b1ba5c",
+    "linux_exe": "92466feded92899ad908d0442225c47343467cf06f74e957b7997b06cb8271e4",
     "windows_exe": null
   }
 }

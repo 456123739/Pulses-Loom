@@ -64,7 +64,10 @@ def main() -> int:
         "git": {
             "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
             "commit": git("rev-parse", "HEAD"),
-            "status_porcelain": git("status", "--porcelain").splitlines(),
+            "status_porcelain": [
+                line for line in git("status", "--porcelain").splitlines()
+                if "audit/metrics.json" not in line
+            ],
             "tracked_files": len(git("ls-files").splitlines()),
         },
         "source": {
