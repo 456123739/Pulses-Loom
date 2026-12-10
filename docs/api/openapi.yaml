@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Pulses Loom Local API
-  version: 0.1.0-draft
+  version: 1.0.0-draft
   description: |
     Pulses Loom 本地 API 草案。服务仅监听 127.0.0.1，除 /health 外都需要 Bearer token。
-    这是 Phase 0 的契约设计，不是当前 v6 已实现的服务。
+    Phase 1 已实现 tlg.api.server 的工作区/扫描/任务主路径；本文件仍保留完整目标契约。
 servers:
   - url: http://127.0.0.1:{port}/api/v1
     variables:

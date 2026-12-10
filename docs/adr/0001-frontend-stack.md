@@ -24,7 +24,7 @@
 - `tlg_ui/modern_gui.py`：现代工作台，替代旧 Tk 布局；
 - `ntlg_lootgen.py` 保留旧 `_LegacyLootTableGeneratorGUI` 作为业务控制器/回退。
 
-暂不采用 React/Web 前端。前后端分离通过 **UI（CustomTkinter）→ 应用服务/控制器 → 领域逻辑** 的分层实现；后续若需要 Web/远程 UI，再在其上暴露本地 API。
+暂不采用 React/Web 前端作为默认桌面壳。前后端分离通过 **UI（CustomTkinter）→ `tlg.service.LootService` → 本地 API/应用层 → 领域逻辑** 的分层实现；`tlg.api.server` 已提供可独立测试的本地 HTTP 边界，React/pywebview 是后续可选第二客户端。
 
 ## 理由
 

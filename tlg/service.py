@@ -1,0 +1,314 @@
+"""Headless application service for Pulses Loom.
+
+The v6 monolith remains the compatibility implementation for now.  This module
+is the stable, UI-independent boundary: the CustomTkinter workbench, the local
+HTTP API and tests all use the same methods and never need to know about Tk
+widgets or controller state.
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import threading
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from .models import (
+    DuplicateGroup,
+    DuplicateResult,
+    GenerationReport,
+    ScanSummary,
+    Workspace,
+)
+
+ProgressCallback = Callable[[str, Any], None]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class ServiceError(RuntimeError):
+    """A service-level error with an HTTP-friendly code/status."""
+
+    def __init__(self, message: str, code: str = "bad_request", status: int = 400):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+class LootService:
+    """UI-independent facade over the audited v6 generation core.
+
+    A process should normally use one service instance because the legacy core
+    keeps ``SAVES_ROOT_OVERRIDE`` as a module global.  The service makes that
+    constraint explicit and serialises workspace changes.
+    """
+
+    def __init__(
+        self,
+        core: Any | None = None,
+        *,
+        source_dir: str | None = None,
+        saves_root: str | None = None,
+        blacklist_path: str | None = None,
+    ):
+        self.core = core or importlib.import_module("ntlg_lootgen")
+        self.runtime_path = os.path.abspath(self.core.get_runtime_path())
+        self.source_dir = os.path.abspath(source_dir or self.core.get_relative_path("tacz"))
+        self.saves_root = os.path.abspath(saves_root or self.core.get_saves_directory())
+        self.blacklist_path = os.path.abspath(
+            blacklist_path or os.path.join(self.source_dir, "blacklist.txt")
+        )
+        self._workspace_lock = threading.RLock()
+        # The legacy core uses this global for every save/datapack lookup.
+        self.core.SAVES_ROOT_OVERRIDE = self.saves_root
+
+    # ------------------------------------------------------------- workspace
+    def set_workspace(self, root: str, *, source_name: str = "tacz", saves_name: str = "saves") -> Workspace:
+        root = os.path.abspath(root)
+        source = os.path.join(root, source_name)
+        saves = os.path.join(root, saves_name)
+        if not os.path.isdir(source):
+            raise ServiceError(f"该目录下没有 {source_name} 文件夹", "workspace_invalid", 400)
+        with self._workspace_lock:
+            self.runtime_path = root
+            self.source_dir = source
+            self.saves_root = saves
+            self.blacklist_path = os.path.join(source, "blacklist.txt")
+            self.core.SAVES_ROOT_OVERRIDE = saves
+        return self.workspace()
+
+    def workspace(self) -> Workspace:
+        source_exists = os.path.isdir(self.source_dir)
+        saves_exists = os.path.isdir(self.saves_root)
+        packs = self.core._enumerate_packages(self.source_dir) if source_exists else []
+        return Workspace(
+            runtime_path=self.runtime_path,
+            source_dir=self.source_dir,
+            saves_root=self.saves_root,
+            source_exists=source_exists,
+            saves_exists=saves_exists,
+            pack_count=len(packs),
+            saves=tuple(self.core.get_saves_list() if saves_exists else ()),
+            valid=source_exists and saves_exists,
+        )
+
+    def list_saves(self) -> list[str]:
+        return list(self.core.get_saves_list())
+
+    def list_datapacks(self, save: str) -> list[str]:
+        if not save or os.sep in save or "/" in save or "\\" in save:
+            raise ServiceError("非法存档名", "invalid_save", 400)
+        return list(self.core.get_datapacks_list(save))
+
+    def create_datapack(self, save: str, name: str) -> dict[str, Any]:
+        ok, message = self.core.create_datapack(save, name)
+        if not ok:
+            raise ServiceError(message, "datapack_create_failed", 409)
+        return {"save": save, "name": name, "message": message}
+
+    def output_paths(self, save: str, datapack: str) -> dict[str, str]:
+        return dict(self.core.get_loot_table_paths(save, datapack))
+
+    # ---------------------------------------------------------------- packs
+    def list_packs(self) -> list[str]:
+        return list(self.core._enumerate_packages(self.source_dir))
+
+    def duplicates(self) -> DuplicateResult:
+        raw_groups, raw_supplements = self.core.find_duplicate_packages(self.source_dir)
+        groups: list[DuplicateGroup] = []
+        for namespace, entries in raw_groups.items():
+            for main, dup_list in entries:
+                groups.append(
+                    DuplicateGroup(
+                        namespace=namespace,
+                        main=os.path.basename(main),
+                        duplicates=tuple(os.path.basename(item) for item in dup_list),
+                    )
+                )
+        return DuplicateResult(
+            groups=tuple(groups),
+            supplements=tuple(os.path.basename(item) for item in raw_supplements),
+        )
+
+    # --------------------------------------------------------------- scan
+    def _run_scan(
+        self,
+        *,
+        threads: int = 4,
+        lrtactical: bool = True,
+        progress: ProgressCallback | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+    ) -> tuple[dict[str, Any], str, bool]:
+        packages = self.list_packs()
+        blacklist = (
+            self.core.load_blacklist_from_file(self.blacklist_path)
+            if self.blacklist_path and os.path.isfile(self.blacklist_path)
+            else []
+        )
+        events: list[str] = []
+
+        def emit(kind: str, *args: Any) -> None:
+            if kind == "log" and args:
+                events.append(str(args[0]))
+            if not progress:
+                return
+            try:
+                if kind == "progress" and args and isinstance(args[0], (tuple, list)):
+                    parts = tuple(args[0])
+                    if parts:
+                        progress(str(parts[0]), tuple(parts[1:]))
+                else:
+                    progress(kind, args[0] if args else None)
+            except Exception:
+                pass
+
+        data, summary = self.core.parallel_extract_and_process(
+            self.source_dir,
+            packages,
+            blacklist,
+            max_workers=max(1, int(threads)),
+            progress_callback=emit,
+            enable_lrtactical=bool(lrtactical),
+            cancel_check=cancel_check,
+        )
+        cancelled = bool(cancel_check and cancel_check())
+        return data, str(summary), cancelled
+
+    def scan(
+        self,
+        *,
+        threads: int = 4,
+        lrtactical: bool = True,
+        progress: ProgressCallback | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+    ) -> ScanSummary:
+        data, message, cancelled = self._run_scan(
+            threads=threads,
+            lrtactical=lrtactical,
+            progress=progress,
+            cancel_check=cancel_check,
+        )
+        by_type: dict[str, int] = {}
+        for entry in data.get("gun_results", []):
+            key = entry[3] or "untyped"
+            by_type[key] = by_type.get(key, 0) + 1
+        attachments_by_type: dict[str, int] = {}
+        for item in data.get("attachment_items", []):
+            key = item.get("type") or "untyped"
+            attachments_by_type[key] = attachments_by_type.get(key, 0) + 1
+        return ScanSummary(
+            packages=len(data.get("processed_packages", ())),
+            guns=len(data.get("gun_results", [])),
+            attachments=len(data.get("attachment_items", [])),
+            melee=len(data.get("melee_items", [])),
+            errors=len(data.get("error_entries", [])),
+            untyped=len(data.get("no_type_guns", [])),
+            guns_by_type=by_type,
+            attachments_by_type=attachments_by_type,
+            message=message,
+            cancelled=cancelled,
+        )
+
+    # ------------------------------------------------------------- generate
+    def generate(
+        self,
+        save: str,
+        datapack: str,
+        *,
+        threads: int = 4,
+        lrtactical: bool = True,
+        include_main: bool = True,
+        include_types: bool = True,
+        include_attachments: bool = True,
+        include_melee: bool = True,
+        progress: ProgressCallback | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+        job_id: str = "",
+    ) -> GenerationReport:
+        started = _now()
+        data, message, cancelled = self._run_scan(
+            threads=threads,
+            lrtactical=lrtactical,
+            progress=progress,
+            cancel_check=cancel_check,
+        )
+        if cancelled or (cancel_check is not None and cancel_check()):
+            return GenerationReport(
+                job_id=job_id,
+                status="cancelled",
+                guns=0,
+                attachments=0,
+                melee=0,
+                errors=0,
+                untyped=0,
+                message="已取消",
+                started_at=started,
+                finished_at=_now(),
+            )
+
+        # Ensure the datapack skeleton exists, exactly like the legacy CLI.
+        datapack_path = os.path.join(self.saves_root, save, "datapacks", datapack)
+        if not os.path.isdir(datapack_path):
+            ok, create_message = self.core.create_datapack(save, datapack)
+            if not ok:
+                raise ServiceError(create_message, "datapack_create_failed", 409)
+
+        paths = self.core.get_loot_table_paths(save, datapack)
+        written: dict[str, Any] = {}
+        type_files: list[str] = []
+        attachment_files: list[str] = []
+
+        if cancel_check is not None and cancel_check():
+            return GenerationReport(
+                job_id=job_id,
+                status="cancelled",
+                guns=0,
+                attachments=0,
+                melee=0,
+                errors=0,
+                untyped=0,
+                message="已取消",
+                started_at=started,
+                finished_at=_now(),
+            )
+
+        if include_main and data.get("gun_results"):
+            table = self.core.generate_combined_loot_table(data["gun_results"])
+            path, _ = self.core.save_loot_table(table, paths["gun_main"], "tacz_gun.json")
+            written["gun_main"] = path
+        if include_types:
+            type_files, _ = self.core.generate_type_loot_tables(
+                data.get("gun_results", []), paths["gun_type"]
+            )
+            written["gun_types"] = sorted(type_files)
+        if include_attachments:
+            attachment_files, _ = self.core.generate_attachment_loot_tables(
+                data.get("attachment_items", []), paths["attachment"]
+            )
+            written["attachments"] = sorted(attachment_files)
+        if include_melee and data.get("melee_items"):
+            path, _ = self.core.generate_melee_loot_table(
+                data.get("melee_items", []), paths["melee"]
+            )
+            written["melee"] = path
+
+        by_type: dict[str, int] = {}
+        for entry in data.get("gun_results", []):
+            key = entry[3] or "untyped"
+            by_type[key] = by_type.get(key, 0) + 1
+        return GenerationReport(
+            job_id=job_id,
+            status="succeeded",
+            guns=len(data.get("gun_results", [])),
+            attachments=len(data.get("attachment_items", [])),
+            melee=len(data.get("melee_items", [])),
+            errors=len(data.get("error_entries", [])),
+            untyped=len(data.get("no_type_guns", [])),
+            files=written,
+            output_dir=os.path.dirname(paths["gun_main"]),
+            message=message,
+            started_at=started,
+            finished_at=_now(),
+        )

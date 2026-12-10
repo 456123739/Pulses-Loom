@@ -1,6 +1,8 @@
 # Pulses Loom 目标架构（v7 升级蓝图）
 
-状态：**提案 / Phase 0 产出**。本轮不实现，只作为后续拆分的施工图。
+状态：**Phase 1 基础已实现（2026-12-11）**。已落地 `tlg.service`（UI 无关应用门面）、
+`tlg.api.server`（标准库本地 API）、`tlg.jobs`（任务/取消）与契约测试；React/pywebview
+仍作为后续可选前端，不阻塞当前 CustomTkinter 客户端。本文保留完整目标蓝图。
 
 ## 1. 设计目标
 
@@ -29,7 +31,8 @@
 | 测试 | pytest（后续） + 现有 stdlib 回归 + Xvfb GUI | 基线/真实枪包/GUI E2E |
 | 代码质量 | Ruff + mypy（逐步） | 快速、低配置 |
 
-> 当前方向是 **CustomTkinter 桌面 UI + 分层业务核心**，不是 Web 前端。领域层/应用层仍然保持可被 CLI、未来 API 复用；Web UI 是后续可选项，不阻塞本次升级。
+> 当前方向是 **CustomTkinter 桌面 UI + 分层业务核心 + 本地 API**。`tlg.service`
+> 已成为 UI/API/测试共用的门面；React/pywebview 是后续可选的第二客户端，不阻塞本次升级。
 
 ## 3. 逻辑架构
 

@@ -19,6 +19,8 @@ a = Analysis(
         'tkinter.messagebox', 'tkinter.font',
         'customtkinter', 'darkdetect', 'packaging',
         'tlg_ui', 'tlg_ui.theme', 'tlg_ui.components', 'tlg_ui.modern_gui',
+        'tlg', 'tlg.version', 'tlg.models', 'tlg.service', 'tlg.jobs',
+        'tlg.api', 'tlg.api.server',
     ],
     hookspath=[],
     hooksconfig={},

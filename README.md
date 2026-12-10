@@ -18,13 +18,20 @@ Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 
 - 主操作「开始生成」固定在首屏「目标与输出」卡片；高级设置与完整控制台改为右侧抽屉，减少主界面噪音。
 - 日志/问题双视图；最近活动保留在首屏，完整控制台按需打开。
 
-### 2. 行为保持不变
+### 2. 后端服务与本地 API
+
+- 新增 `tlg/` 后端包：`LootService` 是 UI/API/测试共用的应用门面；`tlg.api.server` 提供只监听本机的标准库 HTTP API。
+- 桌面 UI 的工作区、存档/数据包、枪包枚举与输出路径读取已通过服务访问；旧 v6 生成内核保留为兼容实现。
+- API 支持工作区、存档/数据包、枪包扫描、重复包候选、生成任务与取消；详细说明见 `docs/api/README.md`。
+- 启动：`python pulses_loom.py --serve --port 8765 --token dev-token`
+
+### 3. 行为保持不变
 
 - 输出路径、文件名、`pack.mcmeta` 的 `pack_format=15`、NBT 字段、权重、`rolls` 与 v6 一致。
 - `--headless` 旧参数保留；`ntlg_lootgen.py` 仍可作为兼容入口。
 - v5/v6 回归、CLI 快/慢路径、GUI 全流程、真实 Valorant 枪包测试均通过。
 
-### 3. 产品改名
+### 4. 产品改名
 
 - 产品名：**Pulses Loom**
 - 出品：**Pulses0 Studio**

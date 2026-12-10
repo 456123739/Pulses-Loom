@@ -5,12 +5,17 @@
 ```
 Pulses Loom/
 ├── ntlg_lootgen.py          # v6 主程序（迁移期保留）
+├── tlg/                     # UI 无关应用服务 + 本地 API
+│   ├── service.py           # LootService 门面
+│   ├── jobs.py              # 任务/取消
+│   └── api/server.py        # 标准库本地 HTTP
+├── tlg_ui/                  # CustomTkinter 客户端
 ├── NTLG-v6.spec             # 旧版 PyInstaller 配置
 ├── tests/                   # 现有回归 + 新基线
 ├── docs/                    # 审计/架构/计划
 ├── audit/                   # 审计产物（截图、基线 JSON）
 ├── build/ dist/ .venv/      # 生成物，不纳入 Git
-└── src/ frontend/           # 后续新增（Phase 1+）
+└── src/ frontend/           # React 前端为后续可选阶段
 ```
 
 ## 2. 环境
@@ -51,6 +56,16 @@ py -3 -m venv .venv
 .venv/bin/python tests/make_fixture.py
 # fixture 在 tests/fixture/tacz
 ```
+
+## 3.1 运行本地 API（Phase 1）
+
+```bash
+.venv/bin/python pulses_loom.py --serve --port 8765 --token dev-token
+curl -s -H 'Authorization: Bearer dev-token' http://127.0.0.1:8765/api/v1/health
+```
+
+服务只监听 `127.0.0.1`；详细端点见 `docs/api/README.md`。桌面 UI 与 API
+共用 `tlg.service.LootService`，不共享 Tk 控件状态。
 
 ## 4. 运行 CLI
 
@@ -109,9 +124,10 @@ python3 tests/run_all.py
 
 1. `py_compile`；
 2. 生成 fixture；
-3. 跑 v5/v6 回归、重复检测、基线；
-4. 如果有 `DISPLAY`，跑 GUI 验证；否则标记 SKIP；
-5. 输出 PASS/FAIL 汇总。
+3. 跑 v5/v6 回归、重复检测、语义基线；
+4. 跑 `service_contract` 与 `api_contract`（无第三方依赖）；
+5. 如果有 `DISPLAY`，跑 GUI 验证；否则标记 SKIP；
+6. 输出 PASS/FAIL 汇总。
 
 ## 6. 审计快照
 

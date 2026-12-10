@@ -31,7 +31,7 @@ def run(name: str, cmd: list[str], env: dict | None = None, required: bool = Tru
 def syntax_check() -> bool:
     print("\n=== syntax check ===")
     bad = []
-    for base in ("ntlg_lootgen.py", "tests", "scripts"):
+    for base in ("ntlg_lootgen.py", "pulses_loom.py", "tlg", "tlg_ui", "tests", "scripts"):
         path = ROOT / base
         files = [path] if path.is_file() else [
             p for p in path.rglob("*.py")
@@ -64,6 +64,8 @@ def main() -> int:
     results.append(("syntax", syntax_check()))
     results.append(("fixture", run("fixture", [PY, "tests/make_fixture.py"])))
     results.append(("baseline", run("semantic baseline", [PY, "tests/baseline/check_baseline.py"])))
+    results.append(("service", run("application service contract", [PY, "tests/service_contract.py"])))
+    results.append(("api", run("local API contract", [PY, "tests/api_contract.py"])))
 
     env = display_env()
     if env:

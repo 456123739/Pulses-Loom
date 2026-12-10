@@ -32,6 +32,8 @@ from .components import (
     ToggleRow,
     hairline,
 )
+from tlg.service import LootService
+
 from .theme import (
     Palette,
     TypeBook,
@@ -108,6 +110,11 @@ class ModernLootTableGUI:
         self.runtime_path = core.get_runtime_path()
         self.workspace_root = self.runtime_path
         self.source_dir = core.get_relative_path("tacz")
+        self.backend = LootService(
+            core=core,
+            source_dir=self.source_dir,
+            saves_root=core.get_saves_directory(),
+        )
 
         self.current_save = ctk.StringVar(value="")
         self.current_datapack = ctk.StringVar(value="")
@@ -952,7 +959,7 @@ class ModernLootTableGUI:
 
     # ----------------------------------------------------------- data lists
     def _apply_nrg_settings(self, show_warning=False):
-        saves = self.core.get_saves_list()
+        saves = self.backend.list_saves()
         if "Summit" not in saves:
             self.nrg_var.set(False)
             self.nrg_mode = False
@@ -968,7 +975,7 @@ class ModernLootTableGUI:
                 self.notify("未找到 Summit 存档，NRG 适配已关闭", "WARNING")
             return
         self.current_save.set("Summit")
-        datapacks = self.core.get_datapacks_list("Summit")
+        datapacks = self.backend.list_datapacks("Summit")
         if "nrg_maincontrol" not in datapacks:
             self.nrg_var.set(False)
             self.nrg_mode = False
@@ -990,7 +997,7 @@ class ModernLootTableGUI:
         except Exception:
             pass
         self.datapacks_list = datapacks
-        saves_dir = self.core.get_saves_directory()
+        saves_dir = self.backend.saves_root
         self.gun_main_output_dir = os.path.join(saves_dir, "Summit", "datapacks", "nrg_maincontrol", "data", "random_game", "loot_tables")
         self.gun_type_output_dir = os.path.join(saves_dir, "Summit", "datapacks", "nrg_maincontrol", "data", "firearms_loot_expansion", "loot_tables")
         self.attachment_output_dir = os.path.join(saves_dir, "Summit", "datapacks", "nrg_maincontrol", "data", "attachments_loot_expansion", "loot_tables")
@@ -999,7 +1006,7 @@ class ModernLootTableGUI:
         self._set_header_state("READY / NRG", Palette.SUCCESS)
 
     def load_saves_list(self):
-        self.saves_list = self.core.get_saves_list()
+        self.saves_list = self.backend.list_saves()
         if not self.saves_list:
             self.save_combo.configure(values=[])
             self.current_save.set("")
@@ -1035,7 +1042,7 @@ class ModernLootTableGUI:
         self.output_path_label.configure(text="未发现 saves/，请检查运行目录。")
 
     def load_datapacks_list(self, save_name):
-        self.datapacks_list = self.core.get_datapacks_list(save_name)
+        self.datapacks_list = self.backend.list_datapacks(save_name)
         values = self.datapacks_list + [CREATE_DATAPACK_LABEL]
         self.datapack_combo.configure(values=values)
         current = self.current_datapack.get()
@@ -1122,17 +1129,18 @@ class ModernLootTableGUI:
         self.workspace_root = selected
         self.source_dir = tacz
         try:
-            self.core.SAVES_ROOT_OVERRIDE = saves
-        except Exception:
-            pass
-        self.blacklist_file_path = os.path.join(tacz, "blacklist.txt")
+            workspace = self.backend.set_workspace(selected)
+        except Exception as exc:
+            self.notify(str(exc), "ERROR")
+            return
+        self.blacklist_file_path = self.backend.blacklist_path
         self.blacklist_file_var.set(self.blacklist_file_path)
         self.current_save.set("")
         self.current_datapack.set("")
         self.load_saves_list()
         self.update_output_paths()
         self.log(f"工作区已切换: {selected}", "SUCCESS")
-        if os.path.isdir(saves):
+        if workspace.saves_exists:
             self.notify("工作区已切换", "SUCCESS")
         else:
             self.notify("已找到 tacz，但没有 saves 文件夹", "WARNING", 3200)
@@ -1170,8 +1178,9 @@ class ModernLootTableGUI:
         if error:
             self.notify(error, "ERROR")
             return
-        success, message = self.core.create_datapack(save_name, name)
-        if success:
+        try:
+            result = self.backend.create_datapack(save_name, name)
+            message = result.get("message", "数据包已创建")
             self.load_datapacks_list(save_name)
             self.current_datapack.set(name)
             self.datapack_combo.set(name)
@@ -1180,15 +1189,15 @@ class ModernLootTableGUI:
             self.update_output_paths()
             self.notify(f"数据包 {name} 已创建", "SUCCESS")
             self.log(message, "SUCCESS")
-        else:
+        except Exception as exc:
             self.notify("创建数据包失败", "ERROR")
-            self.log(message, "ERROR")
+            self.log(str(exc), "ERROR")
 
     def update_output_paths(self):
         save = self.current_save.get()
         datapack = self.current_datapack.get()
         if save and datapack and datapack != CREATE_DATAPACK_LABEL:
-            paths = self.core.get_loot_table_paths(save, datapack)
+            paths = self.backend.output_paths(save, datapack)
             self.gun_main_output_dir = paths["gun_main"]
             self.gun_type_output_dir = paths["gun_type"]
             self.attachment_output_dir = paths["attachment"]
@@ -1493,6 +1502,8 @@ class ModernLootTableGUI:
             self.log(f"源目录不存在: {self.source_dir}", "ERROR")
             return
 
+        self.backend.source_dir = os.path.abspath(self.source_dir)
+        self.backend.saves_root = self.core.get_saves_directory()
         default_gun = os.path.join(self.source_dir, "tacz_default_gun")
         if not os.path.exists(default_gun):
             if not self._ask_yes_no(
@@ -1518,7 +1529,7 @@ class ModernLootTableGUI:
                 return
             self.notify("重复包已保留，继续生成", "WARNING")
 
-        all_package_paths = self.core._enumerate_packages(self.source_dir)
+        all_package_paths = self.backend.list_packs()
         if not all_package_paths:
             self.notify("没有找到任何枪包", "ERROR")
             self.log("没有找到任何枪包，已停止。", "ERROR")

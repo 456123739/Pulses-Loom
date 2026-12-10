@@ -1,5 +1,13 @@
 # 变更记录
 
+## 未发布（后端服务 Phase 1）
+
+- 新增 `tlg.service.LootService`：UI 无关的工作区/存档/扫描/生成门面。
+- 新增 `tlg.api.server`：标准库本地 HTTP API（health/workspace/saves/packs/jobs/cancel），只监听 127.0.0.1，Bearer token + Host 校验。
+- 新增 `tests/service_contract.py`、`tests/api_contract.py`，并接入 `tests/run_all.py`。
+- 现代 UI 的工作区读路径改为通过 `LootService`；旧 `ntlg_lootgen.py` 生成逻辑保留为兼容实现。
+- 该阶段不改变游戏输出；`tests/run_all.py` 全绿。
+
 ## Pulses Loom v1.0.0 (2026-12-10)
 
 ### 产品
