@@ -1551,6 +1551,8 @@ class ModernLootTableGUI:
                 return
             progress_type, *inner = progress_type
             args = tuple(inner) + tuple(args)
+        if len(args) == 1 and isinstance(args[0], (tuple, list)):
+            args = tuple(args[0])
         with self._progress_lock:
             p = self._progress
             if progress_type == "extract_start":
@@ -1730,11 +1732,108 @@ class ModernLootTableGUI:
         thread.start()
 
     def run_processing(self, thread_count=4, package_paths=None):
-        # Reuse the audited v6 controller so UI work cannot drift from business rules.
-        legacy = getattr(self.core, "_LegacyLootTableGeneratorGUI", None)
-        if legacy is None:
-            raise RuntimeError("legacy GUI controller is unavailable")
-        return legacy.run_processing(self, thread_count, package_paths)
+        """Run the UI through the same LootService used by the local API.
+
+        The legacy v6 controller remains available as the compatibility
+        fallback, but the modern workbench no longer drives generation through
+        Tk-specific controller state.
+        """
+        try:
+            self.log("阶段1: 准备黑名单与工作区", "INFO")
+            self.backend.source_dir = os.path.abspath(self.source_dir)
+            self.backend.saves_root = self.core.get_saves_directory()
+            self.backend.blacklist_path = self.blacklist_file_path
+
+            def progress(kind, value=None):
+                if kind == "log":
+                    self.log(str(value), "INFO")
+                elif kind == "progress":
+                    # Some core events arrive as a nested tuple.  The UI
+                    # normaliser handles both forms.
+                    self.handle_progress_event(value)
+                else:
+                    self.handle_progress_event(kind, value)
+
+            self.log("阶段2: 并行扫描枪包", "INFO")
+            report, data = self.backend.generate_detailed(
+                self.current_save.get(),
+                self.current_datapack.get(),
+                threads=thread_count,
+                lrtactical=self.lrtactical_var.get(),
+                include_main=self.generate_guns_var.get(),
+                include_types=self.generate_type_tables_var.get(),
+                include_attachments=self.generate_attachment_var.get(),
+                include_melee=self.generate_melee_var.get(),
+                progress=progress,
+                cancel_check=lambda: bool(self.stop_requested),
+            )
+
+            if report.status == "cancelled" or self.stop_requested:
+                self.log("处理已停止", "WARNING")
+                self.finish_processing(False, "用户停止")
+                return
+
+            self.all_gun_results = list(data.get("gun_results", []))
+            self.all_filtered_guns = list(data.get("filtered_guns", []))
+            self.all_missing_texture_guns = list(data.get("missing_texture_guns", []))
+            self.all_error_entries = list(data.get("error_entries", []))
+            self.all_no_type_guns = list(data.get("no_type_guns", []))
+            self.all_melee_items = list(data.get("melee_items", []))
+            self.all_filtered_melee = list(data.get("filtered_melee", []))
+            self.all_attachment_items = list(data.get("attachment_items", []))
+            self.total_processed = len(data.get("processed_packages", ()))
+            self.update_totals()
+
+            for gun_id in self.all_filtered_guns:
+                self.add_error_entry(gun_id, ["黑名单过滤"])
+            for error in self.all_error_entries:
+                self.add_error_entry(error["gun_id"], error["error_type"])
+            if self.all_filtered_melee:
+                self.add_melee_blacklist_entry(self.all_filtered_melee)
+            for gun_id in self.all_no_type_guns:
+                if gun_id not in self.all_filtered_guns and gun_id not in self.all_missing_texture_guns:
+                    if not any(error["gun_id"] == gun_id for error in self.all_error_entries):
+                        self.add_error_entry(gun_id, ["类型数据缺失"])
+
+            self.gun_loot_table_path = report.files.get("gun_main")
+            self.melee_loot_table_path = report.files.get("melee")
+            type_counts: dict[str, int] = {}
+            if self.generate_type_tables_var.get():
+                for entry in self.all_gun_results:
+                    key = entry[3] or "untyped"
+                    type_counts[key] = type_counts.get(key, 0) + 1
+            self.type_loot_tables = {
+                key: {"count": count} for key, count in sorted(type_counts.items())
+            }
+            attachment_counts: dict[str, int] = {}
+            if self.generate_attachment_var.get():
+                for item in self.all_attachment_items:
+                    key = item.get("type") or "untyped"
+                    attachment_counts[key] = attachment_counts.get(key, 0) + 1
+            self.attachment_loot_tables = {
+                key: {"count": count} for key, count in sorted(attachment_counts.items())
+            }
+
+            self.log(report.message or "处理完成", "SUCCESS")
+            self.log("阶段3: 战利品表写入完成", "SUCCESS")
+            if self.gun_loot_table_path:
+                self.log(f"  ✓ tacz_gun.json", "SUCCESS")
+            if self.type_loot_tables:
+                self.log(f"  ✓ 类型附表 ({len(self.type_loot_tables)} 类)", "SUCCESS")
+            if self.attachment_loot_tables:
+                self.log(f"  ✓ 配件副表 ({len(self.attachment_loot_tables)} 类)", "SUCCESS")
+            if self.melee_loot_table_path:
+                self.log(f"  ✓ melee.json", "SUCCESS")
+
+            if self.open_files_var.get() and self.gun_loot_table_path and os.path.exists(self.gun_loot_table_path):
+                self.backend.open_path(self.gun_loot_table_path)
+            self.finish_processing(True, "处理完成")
+        except Exception as exc:
+            self.log(f"❌ 处理过程中发生错误: {exc}", "ERROR")
+            for line in traceback.format_exc().splitlines():
+                if line.strip():
+                    self.log(line, "ERROR")
+            self.finish_processing(False, f"处理错误: {exc}")
 
     def stop_processing(self):
         if not self.is_processing:

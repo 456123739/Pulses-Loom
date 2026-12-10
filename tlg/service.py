@@ -238,6 +238,43 @@ class LootService:
         cancel_check: Callable[[], bool] | None = None,
         job_id: str = "",
     ) -> GenerationReport:
+        report, _data = self.generate_detailed(
+            save,
+            datapack,
+            threads=threads,
+            lrtactical=lrtactical,
+            include_main=include_main,
+            include_types=include_types,
+            include_attachments=include_attachments,
+            include_melee=include_melee,
+            progress=progress,
+            cancel_check=cancel_check,
+            job_id=job_id,
+        )
+        return report
+
+    def generate_detailed(
+        self,
+        save: str,
+        datapack: str,
+        *,
+        threads: int = 4,
+        lrtactical: bool = True,
+        include_main: bool = True,
+        include_types: bool = True,
+        include_attachments: bool = True,
+        include_melee: bool = True,
+        progress: ProgressCallback | None = None,
+        cancel_check: Callable[[], bool] | None = None,
+        job_id: str = "",
+    ) -> tuple[GenerationReport, dict[str, Any]]:
+        """Generate and also return the raw scan data for a UI client.
+
+        The public ``generate`` method intentionally returns only the stable
+        report.  The desktop UI needs the issue details to populate its error
+        console, so this companion method keeps that compatibility data
+        in-process without serialising it through the API.
+        """
         started = _now()
         data, message, cancelled = self._run_scan(
             threads=threads,
@@ -257,7 +294,7 @@ class LootService:
                 message="已取消",
                 started_at=started,
                 finished_at=_now(),
-            )
+            ), data
 
         # Ensure the datapack skeleton exists, exactly like the legacy CLI.
         datapack_path = os.path.join(self.saves_root, save, "datapacks", datapack)
@@ -283,7 +320,7 @@ class LootService:
                 message="已取消",
                 started_at=started,
                 finished_at=_now(),
-            )
+            ), data
 
         if include_main and data.get("gun_results"):
             table = self.core.generate_combined_loot_table(data["gun_results"])
@@ -322,4 +359,4 @@ class LootService:
             message=message,
             started_at=started,
             finished_at=_now(),
-        )
+        ), data
