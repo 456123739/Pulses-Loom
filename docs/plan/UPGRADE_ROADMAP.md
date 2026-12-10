@@ -61,10 +61,11 @@
 
 ## Phase 2：应用服务 + 本地 API
 
-**状态（2026-12-11）**：基础已完成——`tlg.service.LootService`、`tlg.jobs.JobManager`、
-`tlg.api.server`、service/API 契约测试；现代 GUI 的工作区读路径已走服务。
-**尚未完成**：GUI 生成路径仍调用 v6 兼容实现；FastAPI/Pydantic 未引入（以标准库替代）；
-settings/report 端点和 React 前端仍待后续。
+**状态（2026-12-11）**：基础已完成——`tlg.service.LootService`、`tlg.domain` 纯规则、
+`tlg.jobs.JobManager`、`tlg.api.server`、service/API 契约测试；现代 GUI 的工作区读路径
+和生成主路径已走服务。
+**尚未完成**：完整 domain/application/infrastructure 分层仍有一部分在 core；FastAPI/Pydantic
+未引入（以标准库替代）；settings/report 端点和 React 前端仍待后续。
 
 **目标**：CLI 与 GUI 都调用同一 application service；提供可测试的本地 API。
 

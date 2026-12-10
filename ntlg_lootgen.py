@@ -73,6 +73,11 @@ from tlg.domain.blacklist import (
     is_blacklisted,
     load_blacklist_from_file,
 )
+from tlg.domain.loot import (
+    generate_attachment_entry,
+    generate_combined_loot_table,
+    generate_loot_table_entry,
+)
 
 # ==================== 产品信息 ====================
 APP_NAME = "Pulses Loom"
@@ -1201,41 +1206,6 @@ def parallel_extract_and_process(source_dir, packages, blacklist_entries, max_wo
         }, f"处理失败: {e}"
 
 # ==================== 生成战利品表函数 ====================
-
-def generate_loot_table_entry(full_gun_id, ammo_amount, fire_mode):
-    if ammo_amount is not None:
-        nbt_tag = f"{{GunCurrentAmmoCount:{ammo_amount},GunFireMode:'{fire_mode}',GunId:'{full_gun_id}',HasBulletInBarrel:1b}}"
-    else:
-        nbt_tag = f"{{GunFireMode:'{fire_mode}',GunId:'{full_gun_id}',HasBulletInBarrel:1b}}"
-    return {
-        "type": "minecraft:item",
-        "name": "tacz:modern_kinetic_gun",
-        "weight": 1,
-        "functions": [
-            {"function": "minecraft:set_nbt", "tag": nbt_tag}
-        ]
-    }
-
-def generate_attachment_entry(attachment_id):
-    return {
-        "type": "minecraft:item",
-        "name": "tacz:attachment",
-        "weight": 1,
-        "functions": [
-            {"function": "minecraft:set_nbt", "tag": f"{{AttachmentId:'{attachment_id}'}}"}
-        ]
-    }
-
-def generate_combined_loot_table(all_results):
-    entries = []
-    for full_gun_id, ammo_amount, fire_mode, _ in all_results:
-        entry = generate_loot_table_entry(full_gun_id, ammo_amount, fire_mode)
-        entries.append(entry)
-    loot_table = {
-        "type": "minecraft:generic",
-        "pools": [{"rolls": 1, "entries": entries}]
-    }
-    return loot_table
 
 def generate_type_loot_tables(all_results, type_output_dir):
     if not all_results:

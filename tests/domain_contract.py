@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
 
 from tlg.domain.blacklist import BlacklistIndex, compile_blacklist, is_blacklisted
 from tlg.domain.catalog import GUN_TYPES, TYPE_MAPPING, normalize_attachment_type
+from tlg.domain.loot import generate_combined_loot_table, generate_loot_table_entry
 from tlg.domain.parsing import (
     clean_json_content,
     determine_fire_mode,
@@ -30,6 +31,13 @@ def main() -> int:
     assert extract_ammo_data_from_content('"ammo_amount": 30') == (30, False)
     assert extract_ammo_data_from_content('"extended_mag_ammo_amount": [40]') == (40, False)
     assert determine_fire_mode('"fire_mode": ["AUTO"]') == ("AUTO", False)
+
+    entry = generate_loot_table_entry("ns:gun", 30, "AUTO")
+    assert entry["name"] == "tacz:modern_kinetic_gun"
+    assert "GunCurrentAmmoCount:30" in entry["functions"][0]["tag"]
+    combined = generate_combined_loot_table([("ns:gun", 30, "AUTO", "rifle")])
+    assert combined["pools"][0]["rolls"] == 1
+    assert len(combined["pools"][0]["entries"]) == 1
 
     entries = ["ns:gun", "ns:*", "!ns:whitelisted"]
     assert is_blacklisted("ns:gun", entries)

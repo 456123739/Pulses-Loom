@@ -21,8 +21,8 @@ Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 
 
 ### 2. 后端服务与本地 API
 
-- 新增 `tlg/` 后端包：`LootService` 是 UI/API/测试共用的应用门面；`tlg.api.server` 提供只监听本机的标准库 HTTP API。
-- 桌面 UI 的工作区、存档/数据包、枪包枚举与输出路径读取已通过服务访问；旧 v6 生成内核保留为兼容实现。
+- 新增 `tlg/` 后端包：`LootService` 是 UI/API/测试共用的应用门面；`tlg.domain` 承载纯 catalog/parsing/blacklist/loot 规则；`tlg.api.server` 提供只监听本机的标准库 HTTP API。
+- 桌面 UI 的工作区、存档/数据包、枪包枚举、输出路径和生成主路径已通过服务访问；旧 v6 控制器保留为兼容回退。
 - API 支持工作区、存档/数据包、枪包扫描、重复包候选、生成任务与取消；详细说明见 `docs/api/README.md`。
 - 启动：`python pulses_loom.py --serve --port 8765 --token dev-token`
 

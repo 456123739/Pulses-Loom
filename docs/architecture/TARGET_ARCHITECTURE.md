@@ -1,7 +1,7 @@
 # Pulses Loom 目标架构（v7 升级蓝图）
 
 状态：**Phase 1 基础已实现（2026-12-11）**。已落地 `tlg.service`（UI 无关应用门面）、
-`tlg.api.server`（标准库本地 API）、`tlg.jobs`（任务/取消）与契约测试；React/pywebview
+`tlg.api.server`（标准库本地 API）、`tlg.jobs`（任务/取消）、`tlg.domain`（catalog/parsing/blacklist/loot 纯规则）与契约测试；现代 GUI 生成路径也已走 `LootService`；React/pywebview
 仍作为后续可选前端，不阻塞当前 CustomTkinter 客户端。本文保留完整目标蓝图。
 
 ## 1. 设计目标
