@@ -1,4 +1,4 @@
-"""TLG Phase 0 verification entry point.
+"""Pulses Loom verification entry point.
 
 Runs the characterization suite, duplicate regression and semantic baseline.
 GUI checks run when a DISPLAY is available; otherwise they are explicitly skipped.

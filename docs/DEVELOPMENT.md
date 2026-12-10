@@ -114,7 +114,7 @@ git diff -- audit/baseline/v1.0.0_cli_fixture.json
 
 重新生成后必须在 PR/变更记录中说明：哪个输出变了、为什么、对游戏掉落的影响。
 
-### 5.3 一键验证（Phase 0 起）
+### 5.3 一键验证（Phase 1 起，含 service/API）
 
 ```bash
 python3 tests/run_all.py
