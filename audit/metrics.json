@@ -1,87 +1,88 @@
 {
-  "generated_at": "2026-12-10T16:35:07.080338+00:00",
+  "generated_at": "2026-12-10T17:01:36.242206+00:00",
   "project": "Pulses Loom",
-  "version": "Pulses Loom v1.0.0",
+  "version": "Pulses Loom v1.1.0",
   "git": {
     "branch": "pulses-loom/v1",
-    "commit": "4652bc1c16c60507879cbe3b067394f6ba18e5d9",
-    "status_porcelain": [],
-    "tracked_files": 172
+    "commit": "220413afbf416f1c8122ec21331af298f2992a77",
+    "status_porcelain": [
+      "M audit/gui-final.png",
+      " M audit/gui-inventory.png"
+    ],
+    "tracked_files": 181
   },
   "source": {
     "file": "ntlg_lootgen.py",
-    "sha256": "04be0eaf6788f27157ce270e0c753342ca3496a0be8ae6aa41e5489b2aaad937",
-    "bytes": 128896,
-    "lines": 2768,
-    "functions": 95,
-    "classes": 4,
+    "sha256": "eac49847b720c42aac5a6819630dbf398400129de481e62b33910183f3d673ed",
+    "bytes": 112455,
+    "lines": 2331,
+    "functions": 74,
+    "classes": 3,
     "largest_functions": [
       {
         "name": "run_processing",
-        "line": 2394,
+        "line": 1957,
         "loc": 174,
         "branches": 61
       },
       {
         "name": "start_processing",
-        "line": 2222,
+        "line": 1785,
         "loc": 165,
         "branches": 43
       },
       {
         "name": "process_scanned_data",
-        "line": 645,
+        "line": 451,
         "loc": 152,
         "branches": 42
       },
       {
         "name": "parallel_extract_and_process",
-        "line": 1270,
+        "line": 868,
         "loc": 136,
         "branches": 22
       },
       {
         "name": "run_headless",
-        "line": 2646,
+        "line": 2209,
         "loc": 91,
         "branches": 18
       },
       {
         "name": "delete_to_recycle_bin",
-        "line": 1037,
+        "line": 635,
         "loc": 80,
         "branches": 17
       },
       {
         "name": "__init__",
-        "line": 1583,
+        "line": 1146,
         "loc": 76,
         "branches": 2
       },
       {
         "name": "extract_and_process_single_package",
-        "line": 1145,
+        "line": 743,
         "loc": 72,
         "branches": 17
       },
       {
-        "name": "find_duplicate_packages",
-        "line": 973,
-        "loc": 61,
-        "branches": 19
-      },
-      {
         "name": "find_attachment_files_in_folder",
-        "line": 405,
+        "line": 249,
         "loc": 59,
         "branches": 16
+      },
+      {
+        "name": "create_options_section",
+        "line": 1291,
+        "loc": 55,
+        "branches": 1
       }
     ],
     "dead_function_candidates": [
       "find_attachment_files_in_folder",
       "find_gun_data_files_in_folder",
-      "get_namespace_file_structure",
-      "get_package_namespaces",
       "load_index_files_from_folder"
     ]
   },
@@ -99,7 +100,7 @@
     }
   },
   "artifacts": {
-    "linux_exe": "496e7145624f7fefe2f99242d4d2a71f0ddc4b44d1bab27a3e4457f945734138",
+    "linux_exe": "2f6bfbc6d90deda6550d902b66959bf00ef272f2a80de8adaeb25af5707c3038",
     "windows_exe": null
   }
 }
