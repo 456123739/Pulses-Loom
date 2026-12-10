@@ -41,11 +41,11 @@ class Palette:
     DANGER_SOFT = "#F5E5E2"
 
     # Dark console
-    CONSOLE = "#262722"
-    CONSOLE_ALT = "#30312B"
-    CONSOLE_TEXT = "#F3F1EA"
-    CONSOLE_MUTED = "#A5A79E"
-    CONSOLE_LINE = "#4A4B44"
+    CONSOLE = "#F4F1EA"
+    CONSOLE_ALT = "#ECE8DF"
+    CONSOLE_TEXT = "#3F423C"
+    CONSOLE_MUTED = "#5F6259"
+    CONSOLE_LINE = "#D8D1C4"
 
     # Raised surfaces (ink-wash paper / cool alloy / celadon glaze)
     SHADOW = "#D9D3C6"
@@ -60,46 +60,46 @@ PALETTES = {
     "ink": {
         "BG": "#F2F0EA", "SURFACE": "#FBFAF6", "SURFACE_ALT": "#F7F4ED",
         "SURFACE_SUNKEN": "#ECE8DF", "INK": "#20221E", "INK_SOFT": "#4D5049",
-        "MUTED": "#7C7F76", "MUTED_LIGHT": "#A4A69C",
+        "MUTED": "#5F6259", "MUTED_LIGHT": "#85887E",
         "HAIRLINE": "#DED9CE", "HAIRLINE_STRONG": "#C8C2B6",
         "SIGNAL": "#A74432", "SIGNAL_HOVER": "#873427", "SIGNAL_SOFT": "#F5E8E3",
         "INFO": "#315B63", "INFO_SOFT": "#E7EFF0",
         "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#E8F0EA",
         "WARNING": "#93602F", "WARNING_SOFT": "#F4EBDD",
         "DANGER": "#9E3B32", "DANGER_SOFT": "#F5E5E2",
-        "CONSOLE": "#262722", "CONSOLE_ALT": "#30312B",
-        "CONSOLE_TEXT": "#F3F1EA", "CONSOLE_MUTED": "#A5A79E",
-        "CONSOLE_LINE": "#4A4B44", "SHADOW": "#D9D3C6", "SHADOW_1": "#CEC5B6", "SHADOW_2": "#D8D0C1", "SHADOW_3": "#E2DCCF", "HIGHLIGHT": "#FFFFFF",
+        "CONSOLE": "#F4F1EA", "CONSOLE_ALT": "#ECE8DF",
+        "CONSOLE_TEXT": "#3F423C", "CONSOLE_MUTED": "#5F6259",
+        "CONSOLE_LINE": "#D8D1C4", "SHADOW": "#D9D3C6", "SHADOW_1": "#CEC5B6", "SHADOW_2": "#D8D0C1", "SHADOW_3": "#E2DCCF", "HIGHLIGHT": "#FFFFFF",
     },
     # Cool mist, graphite and steel blue. More instrument-panel than paper.
     "frost": {
         "BG": "#EEF1F4", "SURFACE": "#F9FBFD", "SURFACE_ALT": "#F2F6FA",
         "SURFACE_SUNKEN": "#E3E9F0", "INK": "#16202B", "INK_SOFT": "#3E4C5A",
-        "MUTED": "#748394", "MUTED_LIGHT": "#9BA8B5",
+        "MUTED": "#5F6F7E", "MUTED_LIGHT": "#81909F",
         "HAIRLINE": "#D3DDE6", "HAIRLINE_STRONG": "#B9C7D4",
         "SIGNAL": "#2F6F8F", "SIGNAL_HOVER": "#245A74", "SIGNAL_SOFT": "#E3EFF5",
         "INFO": "#2B6F8E", "INFO_SOFT": "#E6F1F7",
         "SUCCESS": "#3D7460", "SUCCESS_SOFT": "#E8F2EE",
         "WARNING": "#9A6A2E", "WARNING_SOFT": "#F6EEDF",
         "DANGER": "#A94C46", "DANGER_SOFT": "#F7E7E5",
-        "CONSOLE": "#1E2832", "CONSOLE_ALT": "#273542",
-        "CONSOLE_TEXT": "#EDF3F8", "CONSOLE_MUTED": "#A2B1C0",
-        "CONSOLE_LINE": "#405262", "SHADOW": "#CCD7E1", "SHADOW_1": "#BCCDDB", "SHADOW_2": "#C9D8E5", "SHADOW_3": "#D6E2ED", "HIGHLIGHT": "#FFFFFF",
+        "CONSOLE": "#F4F8FB", "CONSOLE_ALT": "#E8EFF5",
+        "CONSOLE_TEXT": "#33414E", "CONSOLE_MUTED": "#5F6F7E",
+        "CONSOLE_LINE": "#CAD6E1", "SHADOW": "#CCD7E1", "SHADOW_1": "#BCCDDB", "SHADOW_2": "#C9D8E5", "SHADOW_3": "#D6E2ED", "HIGHLIGHT": "#FFFFFF",
     },
     # Pale celadon glaze, deep green ink, restrained bronze.
     "celadon": {
         "BG": "#EEF2EC", "SURFACE": "#F9FBF6", "SURFACE_ALT": "#F0F5ED",
         "SURFACE_SUNKEN": "#E1E9DD", "INK": "#1B2B27", "INK_SOFT": "#42534D",
-        "MUTED": "#72857D", "MUTED_LIGHT": "#9AACA2",
+        "MUTED": "#5F7268", "MUTED_LIGHT": "#82958A",
         "HAIRLINE": "#D2DED4", "HAIRLINE_STRONG": "#B8C9BE",
         "SIGNAL": "#7A5A3A", "SIGNAL_HOVER": "#64462E", "SIGNAL_SOFT": "#F0E8DF",
         "INFO": "#4B6E68", "INFO_SOFT": "#E8F0ED",
         "SUCCESS": "#4A735A", "SUCCESS_SOFT": "#E9F2EC",
         "WARNING": "#946A36", "WARNING_SOFT": "#F4EDE1",
         "DANGER": "#9A4A45", "DANGER_SOFT": "#F4E7E4",
-        "CONSOLE": "#24302B", "CONSOLE_ALT": "#303D37",
-        "CONSOLE_TEXT": "#EEF3EC", "CONSOLE_MUTED": "#A5B3AA",
-        "CONSOLE_LINE": "#4B5D52", "SHADOW": "#D0DDD4", "SHADOW_1": "#BCCFC2", "SHADOW_2": "#CAD9CE", "SHADOW_3": "#D8E4DA", "HIGHLIGHT": "#FFFFFF",
+        "CONSOLE": "#F3F8F1", "CONSOLE_ALT": "#E5EEE2",
+        "CONSOLE_TEXT": "#33453C", "CONSOLE_MUTED": "#5F7268",
+        "CONSOLE_LINE": "#C9D8CC", "SHADOW": "#D0DDD4", "SHADOW_1": "#BCCFC2", "SHADOW_2": "#CAD9CE", "SHADOW_3": "#D8E4DA", "HIGHLIGHT": "#FFFFFF",
     },
 }
 

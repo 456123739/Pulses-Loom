@@ -387,9 +387,9 @@ GUI 测试使用 `DISPLAY=:99` 的 Xvfb；没有显示服务时 `verify_all.py` 
 
 本轮新增：
 
-- `tests/baseline/capture_baseline.py`：从当前 v6.0.6 生成 `audit/baseline/v6.0.6_cli_fixture.json`。
+- `tests/baseline/capture_baseline.py`：从当前 v6.0.6 生成 `audit/baseline/v1.0.0_cli_fixture.json`。
 - `tests/baseline/check_baseline.py`：重新跑 CLI，比较 15 个产物的语义（文件集合、rolls、排序后的条目 NBT），不依赖原始字节顺序。
-- 当前结果：`PASS: 15 outputs match the v6.0.6 semantic baseline`。
+- 当前结果：`PASS: 15 outputs match the v1.0.0 semantic baseline`。
 
 这个基线是后续拆模块、换 UI、改 API 时的“游戏行为不变”闸门。任何有意的输出变更都必须显式更新基线并在 PR 说明。
 

@@ -59,8 +59,8 @@ def main() -> int:
         counts[severity] = len(re.findall(rf"\| [CHML]-\d+ \| {severity} \|", findings))
     metrics = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "project": "TLG",
-        "version": "NTLG Public v6.0.6",
+        "project": "Pulses Loom",
+        "version": "Pulses Loom v1.0.0",
         "git": {
             "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
             "commit": git("rev-parse", "HEAD"),
@@ -78,13 +78,13 @@ def main() -> int:
             "dead_function_candidates": sorted(dead),
         },
         "baseline": {
-            "file": "audit/baseline/v6.0.6_cli_fixture.json",
-            "sha256": sha256(ROOT / "audit" / "baseline" / "v6.0.6_cli_fixture.json") if (ROOT / "audit" / "baseline" / "v6.0.6_cli_fixture.json").exists() else None,
+            "file": "audit/baseline/v1.0.0_cli_fixture.json",
+            "sha256": sha256(ROOT / "audit" / "baseline" / "v1.0.0_cli_fixture.json") if (ROOT / "audit" / "baseline" / "v1.0.0_cli_fixture.json").exists() else None,
         },
         "findings": {"total": sum(counts.values()), "counts": counts},
         "artifacts": {
-            "linux_exe": sha256(ROOT / "dist" / "NTLG-v6") if (ROOT / "dist" / "NTLG-v6").exists() else None,
-            "windows_exe": sha256(ROOT / "dist" / "NTLG-v6.exe") if (ROOT / "dist" / "NTLG-v6.exe").exists() else None,
+            "linux_exe": sha256(ROOT / "dist" / "Pulses-Loom") if (ROOT / "dist" / "Pulses-Loom").exists() else None,
+            "windows_exe": sha256(ROOT / "dist" / "Pulses-Loom.exe") if (ROOT / "dist" / "Pulses-Loom.exe").exists() else None,
         },
     }
     out = ROOT / "audit" / "metrics.json"

@@ -39,6 +39,7 @@ exe = EXE(
     a.datas,
     [],
     name='Pulses-Loom',
+    icon='assets/pulses-loom.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

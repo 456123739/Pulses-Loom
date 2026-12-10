@@ -1,45 +1,56 @@
 {
-  "generated_at": "2026-12-10T15:42:06.966722+00:00",
-  "project": "TLG",
-  "version": "NTLG Public v6.0.6",
+  "generated_at": "2026-12-10T16:04:05.550566+00:00",
+  "project": "Pulses Loom",
+  "version": "Pulses Loom v1.0.0",
   "git": {
     "branch": "pulses-loom/v1",
-    "commit": "ceb42470e0a05b50ec390e455a209a3b3da2c140",
+    "commit": "81c7358364f3fd45f8d0ba00f2ea9438aa75d207",
     "status_porcelain": [
-      "M Pulses-Loom.spec",
-      " M audit/baseline/v6.0.6_cli_fixture.json",
+      "M CHANGELOG.md",
+      " M Pulses-Loom.spec",
+      " M README.md",
+      " D audit/baseline/v6.0.6_cli_fixture.json",
       " M audit/gui-1000x760.png",
-      " M audit/gui-advanced-final.png",
-      " M audit/gui-console-final.png",
+      " M audit/gui-binary.png",
       " M audit/gui-final.png",
-      " M audit/gui-theme-celadon.png",
-      " M audit/gui-theme-frost.png",
-      " M audit/gui-theme-ink.png",
       " M docs/DEVELOPMENT.md",
+      " M docs/architecture/BEHAVIOR_CONTRACT.md",
+      " M docs/architecture/UI_UX_BRIEF.md",
+      " M docs/audit/AUDIT.md",
+      " M ntlg_lootgen.py",
+      " M scripts/audit_snapshot.py",
       " M tests/baseline/capture_baseline.py",
+      " M tests/baseline/check_baseline.py",
+      " M tests/modern_ui_smoke.py",
+      " M tlg_ui/components.py",
       " M tlg_ui/modern_gui.py",
-      "?? assets/",
-      "?? docs/audit/UI_RESEARCH_ADOPTION.md"
+      " M tlg_ui/theme.py",
+      "?? audit/REVIEW_ACTIONS.md",
+      "?? audit/baseline/v1.0.0_cli_fixture.json",
+      "?? audit/gui-complete.png",
+      "?? audit/gui-empty.png",
+      "?? audit/review-functional.md",
+      "?? audit/review-ux.md"
     ],
-    "tracked_files": 140
+    "tracked_files": 156
   },
   "source": {
     "file": "ntlg_lootgen.py",
-    "sha256": "efe0ac5a4e400dde73e1d6ccd1519d5401525a6c2cb1b9e1fe1ac81c317cf4d6",
-    "bytes": 128335,
-    "lines": 2758,
+    "sha256": "04be0eaf6788f27157ce270e0c753342ca3496a0be8ae6aa41e5489b2aaad937",
+    "bytes": 128896,
+    "lines": 2768,
     "functions": 95,
     "classes": 4,
     "largest_functions": [
       {
         "name": "run_processing",
-        "line": 2385,
-        "loc": 173,
+        "line": 2394,
+        "loc": 174,
         "branches": 61
       },
       {
         "name": "start_processing",
-        "line": 2213,
+        "line": 2222,
         "loc": 165,
         "branches": 43
       },
@@ -52,12 +63,12 @@
       {
         "name": "parallel_extract_and_process",
         "line": 1270,
-        "loc": 127,
-        "branches": 16
+        "loc": 136,
+        "branches": 22
       },
       {
         "name": "run_headless",
-        "line": 2636,
+        "line": 2646,
         "loc": 91,
         "branches": 18
       },
@@ -69,7 +80,7 @@
       },
       {
         "name": "__init__",
-        "line": 1574,
+        "line": 1583,
         "loc": 76,
         "branches": 2
       },
@@ -101,8 +112,8 @@
     ]
   },
   "baseline": {
-    "file": "audit/baseline/v6.0.6_cli_fixture.json",
-    "sha256": "9930774047637333fac27053b17b4af3c2269ca5c659d8c0bbdacc360ee62ffe"
+    "file": "audit/baseline/v1.0.0_cli_fixture.json",
+    "sha256": "6212e9c1451615cec418e41a8e103c85c8e3ff274fa463cbc13e0cb0e1255482"
   },
   "findings": {
     "total": 40,
@@ -114,7 +125,7 @@
     }
   },
   "artifacts": {
-    "linux_exe": "b6f5fc899d16806a99fdc5febf7da6b062901e733578e646f17d682f99f5502c",
-    "windows_exe": "c94ae6adb945039790ff3b55c48e2b798f8d6716cb897b21148ece0939a1d8fa"
+    "linux_exe": "dc46ae182ddbf85293bb558e474fb7743a7f7c7a2332b01530837b6538b1ba5c",
+    "windows_exe": null
   }
 }

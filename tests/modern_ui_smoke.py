@@ -41,6 +41,18 @@ def main() -> int:
         app.update_output_paths()
         state: dict = {"done": False, "error": None}
 
+        # Regression: the toast used a 200px-tall accent bar, which pushed its
+        # labels outside the 58px frame.
+        app.toast.show("toast probe", "ERROR", 200)
+        app.root.update()
+        toast_top = app.toast.winfo_rooty()
+        toast_bottom = toast_top + app.toast.winfo_height()
+        text_top = app.toast.text.winfo_rooty()
+        if not (toast_top <= text_top < toast_bottom):
+            print("FAIL: toast text is outside the toast frame")
+            return 1
+        app.toast.place_forget()
+
         # Regression: the v6 callback passed the event tuple as a single arg.
         app.is_processing = True
         app.update_progress(("extract_start", "probe.zip", 3, 1))

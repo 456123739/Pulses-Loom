@@ -6,11 +6,11 @@
   },
   "fixture": "tests/fixture/tacz",
   "format": 1,
-  "generated_at": "2026-12-10T15:38:11.597069+00:00",
+  "generated_at": "2026-12-10T15:55:54.495542+00:00",
   "generator": {
     "file": "ntlg_lootgen.py",
-    "sha256": "efe0ac5a4e400dde73e1d6ccd1519d5401525a6c2cb1b9e1fe1ac81c317cf4d6",
-    "version": "NTLG Public v6.0.6"
+    "sha256": "04be0eaf6788f27157ce270e0c753342ca3496a0be8ae6aa41e5489b2aaad937",
+    "version": "Pulses Loom v1.0.0"
   },
   "outputs": {
     "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/extended_mag.json": {
@@ -312,6 +312,12 @@
         }
       ],
       "type": "minecraft:generic"
+    }
+  },
+  "pack_mcmeta": {
+    "pack": {
+      "description": "Pulses Loom v1.0.0 · TaCZ loot table",
+      "pack_format": 15
     }
   }
 }

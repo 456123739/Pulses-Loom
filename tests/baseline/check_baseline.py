@@ -1,4 +1,4 @@
-"""Fail if the current CLI no longer satisfies the v6.0.6 semantic baseline."""
+"""Fail if the current CLI no longer satisfies the v1.0.0 semantic baseline."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
-BASELINE = os.path.join(ROOT, "audit", "baseline", "v6.0.6_cli_fixture.json")
+BASELINE = os.path.join(ROOT, "audit", "baseline", "v1.0.0_cli_fixture.json")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from capture_baseline import canonical_outputs  # noqa: E402
 
@@ -32,10 +32,13 @@ def main() -> int:
             print(completed.stderr, file=sys.stderr)
             return 1
         actual = canonical_outputs(work)
-        if actual == expected:
-            print(f"PASS: {len(actual)} outputs match the v6.0.6 semantic baseline")
+        mcm_path = os.path.join(work, "Baseline", "datapacks", "baseline", "pack.mcmeta")
+        actual_mcmeta = json.load(open(mcm_path, encoding="utf-8"))
+        expected_mcmeta = json.load(open(BASELINE, encoding="utf-8")).get("pack_mcmeta")
+        if actual == expected and actual_mcmeta == expected_mcmeta:
+            print(f"PASS: {len(actual)} outputs match the v1.0.0 semantic baseline")
             return 0
-        print("FAIL: output drift against v6.0.6 semantic baseline")
+        print("FAIL: output drift against v1.0.0 semantic baseline")
         for key in sorted(set(expected) | set(actual)):
             if key not in expected:
                 print(f"  + {key}")

@@ -1,7 +1,8 @@
 # Pulses Loom · TaCZ 战利品表工作台
 
 > 由 **Pulses0 Studio** 出品  
-> 版本：**v1.0.0**（由 NTLG Public v6.0.6 升级并更名，版本号重置）
+> 版本：**v1.0.0**（由 NTLG Public v6.0.6 升级并更名，版本号重置）  
+> 发布页：[GitHub Releases · v1.0.0](https://github.com/456123739/Pulses-Loom/releases/tag/v1.0.0)
 
 Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 Minecraft 1.20.1 加载**的战利品表数据包：枪械主表、按枪种附表、配件副表与近战武器表。
 
@@ -49,7 +50,9 @@ python ntlg_lootgen.py
 └── mods/
 ```
 
-把 `pulses_loom.py` / exe 放在整合包目录旁边即可。
+把 `pulses_loom.py` / exe 放在整合包目录旁边即可；首次启动如果没有检测到
+`saves/`，点击「目标与输出」卡片右下角的「选择整合包目录…」，选择包含
+`saves/` 与 `tacz/` 的整合包根目录即可。
 
 ### 无界面模式
 
@@ -79,6 +82,7 @@ Linux/macOS：
 产物：
 
 - Windows：`dist/Pulses-Loom.exe`（单文件、无控制台）
+- 绿色版：GitHub Actions 的 `Pulses-Loom-windows` 产物；解压后直接运行，不写注册表、不依赖 Python。发布页同样提供 `Pulses-Loom.exe`。
 - Linux/macOS：`dist/Pulses-Loom`
 
 构建会使用 `Pulses-Loom.spec`，自动收集 `vendor/customtkinter` 的 assets。

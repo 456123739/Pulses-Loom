@@ -12,7 +12,7 @@
 - 新工作台：首屏「目标与输出」大号主按钮、内容开关、运行状态、最近活动。
 - 抬升卡片（三层短阴影）、可按主按钮、凹槽输入、分段选择、toast、数字递增。
 - 高级设置与完整控制台改为右侧抽屉；主界面不显示日志墙。
-- 三套主题：Ink / Frost / Celadon，通过 `TLG_THEME` 切换。
+- 三套主题：Ink / Frost / Celadon，通过 `PULSES_LOOM_THEME`（兼容 `TLG_THEME`） 切换。
 - 启动时 NRG 适配改为非阻塞提示；NRG 变为带说明的预设行。
 - 真实枪包 GUI 冒烟：Valorant 枪包 10 枪 / 4 配件，输出与 CLI 一致。
 
@@ -23,8 +23,12 @@
 
 ### 测试
 - `tests/run_all.py` 统一回归 + 基线 + GUI + 真实枪包冒烟。
-- `tests/baseline/check_baseline.py`：15 个产物的语义基线。
+- `tests/baseline/check_baseline.py`：15 个产物 + `pack.mcmeta` 的 v1.0.0 语义基线。
 - 三套主题截图：`docs/audit/UI_VARIANTS.md`。
+- 黑盒审查后的修复：Toast 文字越界、无存档首次启动选择目录、停止取消未开始批次、进度回退、选中 hover 颜色、重复包“主包”暗示、完成态“打开输出目录”。
+
+### 发布
+- Windows / Linux 单文件绿色版由 GitHub Actions 构建；发布页：<https://github.com/456123739/Pulses-Loom/releases/tag/v1.0.0>。
 
 ## v6.0.6 (2026-12-06)
 

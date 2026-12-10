@@ -1267,7 +1267,7 @@ def process_lrtactical_mod(source_dir, blacklist_entries, progress_callback):
         return [], []
 
 # ========== 并行处理主函数 ==========
-def parallel_extract_and_process(source_dir, packages, blacklist_entries, max_workers=4, progress_callback=None, enable_lrtactical=True):
+def parallel_extract_and_process(source_dir, packages, blacklist_entries, max_workers=4, progress_callback=None, enable_lrtactical=True, cancel_check=None):
     """
     处理给定的包列表，并处理 lrtactical（如果启用）
     """
@@ -1303,6 +1303,8 @@ def parallel_extract_and_process(source_dir, packages, blacklist_entries, max_wo
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_to_package = {}
             for package_path in packages:
+                if cancel_check is not None and cancel_check():
+                    break
                 current_package_index += 1
                 future = executor.submit(
                     extract_and_process_single_package,
@@ -1313,8 +1315,15 @@ def parallel_extract_and_process(source_dir, packages, blacklist_entries, max_wo
                     current_package_index
                 )
                 future_to_package[future] = package_path
-            # v6：按提交顺序收集（执行仍然是并行的），输出顺序可复现
-            for future in future_to_package:
+            # v6：按提交顺序收集（执行仍然是并行的），输出顺序可复现。
+            # On stop, cancel queued futures; already-running workers finish
+            # their current package (at most max_workers).
+            for future in list(future_to_package):
+                if cancel_check is not None and cancel_check():
+                    for pending in list(future_to_package):
+                        if not pending.done():
+                            pending.cancel()
+                    break
                 try:
                     success, package_name, folder_data = future.result()
                     if success and folder_data:
@@ -2426,7 +2435,8 @@ class LootTableGeneratorGUI:
                 self.source_dir, package_paths, blacklist_entries, 
                 max_workers=thread_count,
                 progress_callback=progress_callback,
-                enable_lrtactical=self.lrtactical_var.get()
+                enable_lrtactical=self.lrtactical_var.get(),
+                cancel_check=lambda: bool(self.stop_requested),
             )
 
             self.all_gun_results = result_data['gun_results']

@@ -87,7 +87,7 @@ class ModernLootTableGUI:
         except Exception:
             pass
         self.root.geometry("1200x760")
-        self.root.minsize(1000, 720)
+        self.root.minsize(1000, 760)
 
         self.fonts = TypeBook(self.root)
         self._logo_images = {}
@@ -106,6 +106,7 @@ class ModernLootTableGUI:
         self.custom_datapack_name = ctk.StringVar(value="ntlg_tacz_loottable")
 
         self.runtime_path = core.get_runtime_path()
+        self.workspace_root = self.runtime_path
         self.source_dir = core.get_relative_path("tacz")
 
         self.current_save = ctk.StringVar(value="")
@@ -167,7 +168,7 @@ class ModernLootTableGUI:
         self._center_window()
 
         if self.nrg_var.get():
-            self._apply_nrg_settings(show_warning=True)
+            self._apply_nrg_settings(show_warning=False)
         self.load_saves_list()
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
@@ -235,9 +236,9 @@ class ModernLootTableGUI:
         nav = ctk.CTkFrame(self.rail, fg_color="transparent", corner_radius=0)
         nav.grid(row=2, column=0, pady=(30, 0), sticky="n")
         for text, command in (
-            ("RUN", self.start_processing),
-            ("LOG", self.open_console),
-            ("HELP", self.show_guide),
+            ("运行", self.start_processing),
+            ("日志", self.open_console),
+            ("帮助", self.show_guide),
         ):
             ctk.CTkButton(
                 nav, text=text, width=46, height=36,
@@ -273,7 +274,7 @@ class ModernLootTableGUI:
             text_color=Palette.INK, anchor="w",
         ).grid(row=0, column=1, sticky="w")
         ctk.CTkLabel(
-            mark, text="PULSES0 STUDIO  /  TA CZ WORKBENCH", anchor="w",
+            mark, text="PULSES0 STUDIO  /  TaCZ WORKBENCH", anchor="w",
             font=self.fonts.font(9, "bold", mono=True), text_color=Palette.MUTED,
         ).grid(row=1, column=1, sticky="w", pady=(0, 2))
 
@@ -431,15 +432,24 @@ class ModernLootTableGUI:
         ).grid(row=0, column=2)
         self.create_frame.grid_remove()
 
+        output_row = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
+        output_row.grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        output_row.grid_columnconfigure(0, weight=1)
         self.output_path_label = self._label(
-            inner, "输出路径将在选择数据包后显示。", 9, mono=True, cjk=False,
+            output_row, "输出路径将在选择数据包后显示。", 9, mono=True, cjk=False,
             color=Palette.MUTED_LIGHT,
         )
-        self.output_path_label.grid(row=4, column=0, sticky="w", pady=(6, 0))
+        self.output_path_label.grid(row=0, column=0, sticky="w")
+        self.workspace_button = ctk.CTkButton(
+            output_row, text="选择整合包目录…", width=126, height=30,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.choose_workspace,
+            **flat_button_kwargs("ghost"),
+        )
+        self.workspace_button.grid(row=0, column=1, sticky="e", padx=(8, 0))
 
     def _build_content_card(self, parent):
         card = TechCard(parent, self.fonts)
-        card.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        card.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         inner = card.inner
         head = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
         head.grid(row=0, column=0, sticky="ew", pady=(0, 8))
@@ -466,7 +476,7 @@ class ModernLootTableGUI:
             ToggleRow(grid, self.fonts, title, detail, variable).grid(
                 row=row, column=col, sticky="ew",
                 padx=(0, 12) if col == 0 else (12, 0),
-                pady=(0, 10) if row == 0 else (10, 0),
+                pady=(0, 8) if row == 0 else (8, 0),
             )
 
         self.estimate_label = self._label(
@@ -495,13 +505,13 @@ class ModernLootTableGUI:
     def _build_left_footer(self, parent):
         parent.grid_rowconfigure(2, weight=1)
         footer = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
-        footer.grid(row=2, column=0, sticky="sw", pady=(12, 0))
+        footer.grid(row=2, column=0, sticky="sw", pady=(6, 0))
         footer.grid_columnconfigure(0, weight=1)
-        hairline(footer, color=Palette.HAIRLINE).grid(row=0, column=0, sticky="ew", pady=(0, 7))
+        hairline(footer, color=Palette.HAIRLINE).grid(row=0, column=0, sticky="ew", pady=(0, 5))
         ctk.CTkLabel(
             footer, text="PULSES0 STUDIO  ·  LOCAL ONLY  ·  NO DATA LEAVES THIS MACHINE",
-            anchor="w", height=14, font=self.fonts.font(8, "bold", mono=True),
-            text_color=Palette.MUTED_LIGHT,
+            anchor="w", height=15, font=self.fonts.font(9, "bold", mono=True),
+            text_color=Palette.MUTED,
         ).grid(row=1, column=0, sticky="w")
 
     def _build_status_card(self, parent):
@@ -554,7 +564,7 @@ class ModernLootTableGUI:
         self.metric_melee.grid(row=0, column=2, sticky="ew", padx=(5, 0))
 
         self.elapsed_label = self._label(
-            inner, "ELAPSED 00:00", 9, mono=True, cjk=False, color=Palette.MUTED_LIGHT,
+            inner, "ELAPSED 00:00", 10, mono=True, cjk=False, color=Palette.MUTED,
         )
         self.elapsed_label.grid(row=7, column=0, sticky="w", pady=(10, 0))
 
@@ -568,7 +578,7 @@ class ModernLootTableGUI:
         head = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
         head.grid(row=0, column=0, sticky="ew", pady=(0, 4))
         head.grid_columnconfigure(0, weight=1)
-        SectionHeader(head, self.fonts, "04", "最近活动").grid(row=0, column=0, sticky="ew")
+        SectionHeader(head, self.fonts, "LIVE", "最近活动").grid(row=0, column=0, sticky="ew")
         ctk.CTkButton(
             head, text="控制台  ↗", width=116, height=34,
             font=self.fonts.font(10, "bold", cjk=True), command=self.open_console,
@@ -577,7 +587,7 @@ class ModernLootTableGUI:
 
         self.activity_text = ctk.CTkTextbox(
             inner, height=48, fg_color=Palette.SURFACE_ALT, border_width=0,
-            corner_radius=RADIUS_SM, font=self.fonts.font(9, mono=True), text_color=Palette.INK_SOFT,
+            corner_radius=RADIUS_SM, font=self.fonts.font(10, mono=True), text_color=Palette.INK_SOFT,
             activate_scrollbars=False, wrap="word",
         )
         self.activity_text.grid(row=1, column=0, sticky="nsew")
@@ -626,6 +636,13 @@ class ModernLootTableGUI:
         )
         self.stop_button.grid(row=0, column=3, padx=(0, 14))
         self.stop_button.grid_remove()
+        self.open_output_button = ctk.CTkButton(
+            bar, text="打开输出目录  ↗", width=156, height=38,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.open_output_directory,
+            **flat_button_kwargs("primary"),
+        )
+        self.open_output_button.grid(row=0, column=3, padx=(0, 14))
+        self.open_output_button.grid_remove()
 
     def _build_drawer(self):
         self.drawer = SlideDrawer(self.root, self.fonts, width=440, title="CONSOLE")
@@ -640,7 +657,7 @@ class ModernLootTableGUI:
             tabs, values=["日志", "问题"], height=32,
             font=self.fonts.font(10, "bold", cjk=True), command=self._switch_console_tab,
             fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
-            selected_hover_color="Palette.MUTED_LIGHT", unselected_color=Palette.SURFACE_SUNKEN,
+            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
             unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
         self.console_tabs.set("日志")
@@ -713,7 +730,7 @@ class ModernLootTableGUI:
             panel, values=["2", "4", "6", "8"], variable=self.thread_count_var,
             height=30, font=self.fonts.font(10, "bold", mono=True),
             fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
-            selected_hover_color="Palette.MUTED_LIGHT", unselected_color=Palette.SURFACE_SUNKEN,
+            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
             unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
         self.thread_selector.grid(row=0, column=1, sticky="w", pady=(14, 6))
@@ -789,8 +806,8 @@ class ModernLootTableGUI:
 
     def _console_text(self):
         return ctk.CTkTextbox(
-            self.drawer.body, fg_color=Palette.CONSOLE, border_width=0,
-            corner_radius=RADIUS_SM, font=self.fonts.font(9, mono=True),
+            self.drawer.body, fg_color=Palette.CONSOLE, border_width=1,
+            border_color=Palette.HAIRLINE, corner_radius=RADIUS_SM, font=self.fonts.font(9, mono=True),
             text_color=Palette.CONSOLE_TEXT,
             scrollbar_button_color=Palette.CONSOLE_LINE,
             scrollbar_button_hover_color="Palette.CONSOLE_LINE",
@@ -943,6 +960,10 @@ class ModernLootTableGUI:
                 self.nrg_hint.configure(text="未检测到 Summit，使用手动选择")
             except Exception:
                 pass
+            try:
+                self.nrg_checkbox.configure(text="关闭", state="disabled")
+            except Exception:
+                pass
             if show_warning:
                 self.notify("未找到 Summit 存档，NRG 适配已关闭", "WARNING")
             return
@@ -955,12 +976,17 @@ class ModernLootTableGUI:
                 self.nrg_hint.configure(text="未检测到 nrg_maincontrol")
             except Exception:
                 pass
+            try:
+                self.nrg_checkbox.configure(text="关闭", state="disabled")
+            except Exception:
+                pass
             if show_warning:
                 self.notify("未找到 nrg_maincontrol，NRG 适配已关闭", "WARNING")
             return
         self.current_datapack.set("nrg_maincontrol")
         try:
             self.nrg_hint.configure(text="Summit / nrg_maincontrol")
+            self.nrg_checkbox.configure(text="开启", state="normal")
         except Exception:
             pass
         self.datapacks_list = datapacks
@@ -978,8 +1004,21 @@ class ModernLootTableGUI:
             self.save_combo.configure(values=[])
             self.current_save.set("")
             self._label_empty()
-            self.log("未找到任何存档，请把程序放在整合包目录。", "WARNING")
+            self.start_button.configure(
+                state="disabled", fg_color=Palette.SURFACE_SUNKEN,
+                hover_color=Palette.SURFACE_SUNKEN, border_width=0,
+                text_color=Palette.MUTED, text_color_disabled=Palette.MUTED,
+            )
+            self.log("未找到任何存档，请选择包含 saves/tacz 的整合包目录。", "WARNING")
+            self.status_label.configure(text="未找到存档")
+            self.command_status.configure(text="未找到存档")
+            self.command_sub.configure(text="请选择包含 saves / tacz 的整合包目录")
+            self.open_output_button.grid_remove()
             return
+        self.start_button.configure(
+            state="normal", fg_color=Palette.SIGNAL, hover_color=Palette.SIGNAL_HOVER,
+            text_color=Palette.SURFACE,
+        )
         self.save_combo.configure(values=self.saves_list)
         current = self.current_save.get()
         if current not in self.saves_list:
@@ -1061,8 +1100,42 @@ class ModernLootTableGUI:
             self.notify("NRG 适配已开启", "SUCCESS")
         else:
             self.nrg_mode = False
+            try:
+                self.nrg_checkbox.configure(text="关闭")
+            except Exception:
+                pass
             self._set_header_state("READY / LOCAL", Palette.SUCCESS)
             self.notify("NRG 适配已关闭", "INFO")
+
+    def choose_workspace(self):
+        selected = filedialog.askdirectory(
+            title="选择整合包目录（包含 saves / tacz）",
+            initialdir=self.workspace_root,
+        )
+        if not selected:
+            return
+        tacz = os.path.join(selected, "tacz")
+        saves = os.path.join(selected, "saves")
+        if not os.path.isdir(tacz):
+            self.notify("该目录下没有 tacz 文件夹", "ERROR")
+            return
+        self.workspace_root = selected
+        self.source_dir = tacz
+        try:
+            self.core.SAVES_ROOT_OVERRIDE = saves
+        except Exception:
+            pass
+        self.blacklist_file_path = os.path.join(tacz, "blacklist.txt")
+        self.blacklist_file_var.set(self.blacklist_file_path)
+        self.current_save.set("")
+        self.current_datapack.set("")
+        self.load_saves_list()
+        self.update_output_paths()
+        self.log(f"工作区已切换: {selected}", "SUCCESS")
+        if os.path.isdir(saves):
+            self.notify("工作区已切换", "SUCCESS")
+        else:
+            self.notify("已找到 tacz，但没有 saves 文件夹", "WARNING", 3200)
 
     def browse_blacklist_file(self):
         path = filedialog.askopenfilename(
@@ -1120,9 +1193,13 @@ class ModernLootTableGUI:
             self.gun_type_output_dir = paths["gun_type"]
             self.attachment_output_dir = paths["attachment"]
             self.melee_output_dir = paths["melee"]
-            self.output_path_label.configure(
-                text=f"OUT  {self.gun_main_output_dir}"
-            )
+            path = self.gun_main_output_dir
+            if len(path) <= 70:
+                short = path
+            else:
+                parts = path.replace("\\", "/").split("/")
+                short = "…/" + "/".join(parts[-5:])
+            self.output_path_label.configure(text=f"OUT  {short}")
             self.command_sub.configure(text=f"{save} / {datapack}")
         elif save:
             self.output_path_label.configure(text="选择一个数据包，或创建一个新的。")
@@ -1198,12 +1275,13 @@ class ModernLootTableGUI:
         if duplicate_info:
             groups = sum(len(v) for v in duplicate_info.values())
             copies = sum(sum(len(dup_list) for _, dup_list in groups_) for groups_ in duplicate_info.values())
-            self.log_queue.put((f"发现 {groups} 组重复枪包，共 {copies} 个重复副本。", "DUPLICATE", ["duplicate"]))
+            self.log_queue.put((f"发现 {groups} 组重复枪包，共 {copies} 个重复副本；安全模式保留全部。", "DUPLICATE", ["duplicate"]))
             for namespace, groups_ in duplicate_info.items():
-                for main_pkg, dup_pkgs in groups_:
-                    self.log_queue.put((f"  ◆ {namespace}: {os.path.basename(main_pkg)}  ←  {len(dup_pkgs)} 个候选", "DUPLICATE", ["duplicate"]))
-                    for dup_pkg in dup_pkgs:
-                        self.log_queue.put((f"      {os.path.basename(dup_pkg)}", "DUPLICATE", ["duplicate"]))
+                for _main_pkg, dup_pkgs in groups_:
+                    candidates = [_main_pkg] + list(dup_pkgs)
+                    self.log_queue.put((f"  ◆ {namespace}: {len(candidates)} 个候选（未指定主包）", "DUPLICATE", ["duplicate"]))
+                    for candidate in candidates:
+                        self.log_queue.put((f"      · {os.path.basename(candidate)}", "DUPLICATE", ["duplicate"]))
         if supplement_packages:
             self.log_queue.put((f"发现 {len(supplement_packages)} 个补充包（正常处理）：", "SUPPLEMENT", ["supplement"]))
             for path in supplement_packages:
@@ -1252,7 +1330,8 @@ class ModernLootTableGUI:
     def _add_log_message(self, message, level):
         self._append_text(self.log_text, message, (level,))
         compact = " ".join(message.split())
-        if compact and not re.fullmatch(r"[-=_]{3,}", compact):
+        body = re.sub(r"^\[\d{2}:\d{2}:\d{2}\]\s*", "", compact)
+        if compact and not re.fullmatch(r"[-=_]{3,}", body):
             self._write_activity(compact)
         try:
             self.log_text.see("end")
@@ -1338,7 +1417,7 @@ class ModernLootTableGUI:
             if progress_type == "extract_start":
                 package, total, index = args[0], int(args[1]), int(args[2])
                 p["total"] = total
-                p["done"] = max(0, index - 1)
+                p["done"] = max(p["done"], index - 1)
                 p["package"] = package
                 p["stage"] = f"SCANNING / {index:02d} OF {total:02d}"
             elif progress_type == "extract_done":
@@ -1487,6 +1566,7 @@ class ModernLootTableGUI:
         self.status_label.configure(text="正在准备")
         self.current_label.configure(text="当前 · 正在准备")
         self.start_button.configure(state="disabled", text="正在生成…")
+        self.open_output_button.grid_remove()
         self.stop_button.grid()
         self.stop_button.configure(state="normal", text="停止")
         self._set_header_state("RUNNING / LOCAL", Palette.SUCCESS)
@@ -1519,24 +1599,41 @@ class ModernLootTableGUI:
         if not self.is_processing:
             return
         self.stop_requested = True
-        self.stop_button.configure(text="将在当前包后停止", state="disabled")
-        self.notify("已请求停止，将在当前包处理完后停止", "WARNING", 2800)
-        self.log("用户请求停止；等待当前包完成。", "WARNING")
+        self.stop_button.configure(text="正在停止…", state="disabled")
+        self.notify("已请求停止，正在结束已启动的包…", "WARNING", 2800)
+        self.log("用户请求停止；已取消待处理包，已启动的包会完成。", "WARNING")
 
     def finish_processing(self, success, message=None):
         self.is_processing = False
         self.stop_requested = False
         self._ui(lambda: self._finish_processing_ui(success, message))
 
+    def open_output_directory(self):
+        path = self.gun_main_output_dir
+        if path and os.path.isdir(path):
+            self.core.open_file_in_explorer(path)
+            self.notify("已在文件管理器中打开输出目录", "INFO")
+        else:
+            self.notify("输出目录还不存在，请先生成一次", "WARNING")
+
     def _finish_processing_ui(self, success, message=None):
         self._stop_pulse()
-        self.start_button.configure(state="normal", text="开始生成  ↗")
+        self.start_button.configure(state="normal", text="开始生成  ↗", fg_color=Palette.SIGNAL, text_color=Palette.SURFACE, border_width=0)
         self.stop_button.configure(state="disabled", text="停止")
         self.stop_button.grid_remove()
         if self._started_at is not None:
-            seconds = max(0, int(time.monotonic() - self._started_at))
-            self.elapsed_label.configure(text=f"ELAPSED {seconds // 60:02d}:{seconds % 60:02d}")
+            elapsed = max(0.0, time.monotonic() - self._started_at)
+            if elapsed < 60:
+                self.elapsed_label.configure(text=f"ELAPSED {elapsed:04.1f}s")
+            else:
+                seconds = int(elapsed)
+                self.elapsed_label.configure(text=f"ELAPSED {seconds // 60:02d}:{seconds % 60:02d}")
         if success:
+            self.open_output_button.grid()
+            self.start_button.configure(
+                text="再次生成", fg_color=Palette.SURFACE, text_color=Palette.INK,
+                border_color=Palette.HAIRLINE_STRONG, border_width=1,
+            )
             self._set_step(3)
             self._set_stage("COMPLETE / OUTPUT READY")
             self._set_progress(self.total_packages, self.total_packages)
@@ -1546,6 +1643,7 @@ class ModernLootTableGUI:
             self.notify("生成完成，输出已就绪", "SUCCESS", 3000)
             self.log(f"✓ {message or '处理完成'}", "SUCCESS")
         else:
+            self.open_output_button.grid_remove()
             self._set_step(1)
             self._set_stage("STOPPED / CHECK LOG")
             self.status_label.configure(text="处理未完成")

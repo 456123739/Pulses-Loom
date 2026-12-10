@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
-OUT_FILE = os.path.join(ROOT, "audit", "baseline", "v6.0.6_cli_fixture.json")
+OUT_FILE = os.path.join(ROOT, "audit", "baseline", "v1.0.0_cli_fixture.json")
 
 
 def sha256_file(path: str) -> str:
@@ -78,13 +78,14 @@ def main() -> int:
             print(completed.stdout)
             print(completed.stderr, file=sys.stderr)
             raise SystemExit(f"baseline command failed with {completed.returncode}")
+        pack_mcmeta_path = os.path.join(work, "Baseline", "datapacks", "baseline", "pack.mcmeta")
         manifest = {
             "format": 1,
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "generator": {
                 "file": "ntlg_lootgen.py",
                 "sha256": sha256_file(os.path.join(ROOT, "ntlg_lootgen.py")),
-                "version": "NTLG Public v6.0.6",
+                "version": "Pulses Loom v1.0.0",
             },
             "fixture": "tests/fixture/tacz",
             "command": {
@@ -92,6 +93,7 @@ def main() -> int:
                 "datapack": "baseline",
                 "blacklist": "tests/fixture/tacz/blacklist.txt",
             },
+            "pack_mcmeta": json.load(open(pack_mcmeta_path, encoding="utf-8")),
             "outputs": canonical_outputs(work),
         }
         os.makedirs(os.path.dirname(OUT_FILE), exist_ok=True)

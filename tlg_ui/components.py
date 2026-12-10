@@ -349,6 +349,10 @@ class SlideDrawer(ctk.CTkFrame):
         self.body.grid(row=2, column=0, sticky="nsew")
         self.body.grid_columnconfigure(0, weight=1)
         self.body.grid_rowconfigure(1, weight=1)
+        self.inner_edge = ctk.CTkFrame(
+            self, width=4, fg_color=Palette.SHADOW_1, corner_radius=0,
+        )
+        self.inner_edge.place(x=0, y=0, relheight=1.0)
 
         self.place(relx=1.0, x=width, y=0, relheight=1.0, anchor="ne")
         self.lift()
@@ -411,16 +415,18 @@ class Toast(ctk.CTkFrame):
         self._anim_token = 0
         self.grid_propagate(False)
         self.grid_columnconfigure(1, weight=1)
-        self.bar = ctk.CTkFrame(self, width=3, fg_color=Palette.SIGNAL, corner_radius=0)
+        self.bar = ctk.CTkFrame(self, width=3, height=1, fg_color=Palette.SIGNAL, corner_radius=0)
         self.bar.grid(row=0, column=0, sticky="ns", padx=(0, 10))
         self.text = ctk.CTkLabel(
             self, text="", anchor="w", justify="left",
+            width=250, height=36, fg_color=Palette.SURFACE,
             font=fonts.font(11), text_color=Palette.INK,
         )
         self.text.grid(row=0, column=1, sticky="ew", pady=10)
         self.kind = ctk.CTkLabel(
-            self, text="", anchor="e", font=fonts.font(9, "bold", mono=True),
-            text_color=Palette.MUTED,
+            self, text="", anchor="e", width=42, height=20,
+            fg_color=Palette.SURFACE,
+            font=fonts.font(9, "bold", mono=True), text_color=Palette.MUTED,
         )
         self.kind.grid(row=0, column=2, sticky="e", padx=12)
         self.place_forget()
@@ -440,7 +446,8 @@ class Toast(ctk.CTkFrame):
         token = self._hide_token
         self._anim_token += 1
         anim = self._anim_token
-        self.place(relx=1.0, x=360, y=18, anchor="ne")
+        host_height = self.master.winfo_height() or 760
+        self.place(relx=1.0, x=360, y=max(18, host_height - 148), anchor="ne")
         self.lift()
 
         def tick(i=0):
@@ -505,6 +512,27 @@ class ToggleRow(ctk.CTkFrame):
             border_color=Palette.HAIRLINE_STRONG,
         )
         self.switch.grid(row=0, column=1, rowspan=2, sticky="e", padx=(12, 0))
+        self.state_label = ctk.CTkLabel(
+            self, text="开", width=20, height=18, anchor="w",
+            font=fonts.font(9, "bold", mono=True), text_color=Palette.SUCCESS,
+        )
+        self.state_label.grid(row=0, column=2, rowspan=2, sticky="e", padx=(5, 0))
+        self._variable = variable
+        try:
+            variable.trace_add("write", lambda *_: self._update_state())
+        except Exception:
+            pass
+        self._update_state()
+
+    def _update_state(self):
+        enabled = bool(self._variable.get())
+        try:
+            self.state_label.configure(
+                text="开" if enabled else "关",
+                text_color=Palette.SUCCESS if enabled else Palette.MUTED,
+            )
+        except Exception:
+            pass
 
 
 class ChoiceDialog(ctk.CTkToplevel):
@@ -602,10 +630,12 @@ class RaisedButton(ctk.CTkFrame):
         self.base_1 = ctk.CTkFrame(self, fg_color=Palette.SHADOW_1, corner_radius=RADIUS_SM, width=width, height=height)
         self.base_1.grid(row=0, column=0, sticky="ew", pady=(0, 1))
 
+        button_kwargs = flat_button_kwargs(kind)
+        button_kwargs.setdefault("text_color_disabled", Palette.MUTED)
         self.button = ctk.CTkButton(
             self, text=text, width=width, height=height,
             font=fonts.font(font_size, "bold", cjk=True), command=command,
-            **flat_button_kwargs(kind),
+            **button_kwargs,
         )
         self.button.grid(row=0, column=0, sticky="ew")
         for base in (self.base_3, self.base_2, self.base_1):
