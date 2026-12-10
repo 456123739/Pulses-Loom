@@ -6,7 +6,7 @@
 Pulses Loom/
 ├── ntlg_lootgen.py          # v6 主程序（迁移期保留）
 ├── tlg/                     # UI 无关应用服务 + 本地 API
-│   ├── domain/              # 纯 catalog/parsing/blacklist/loot
+│   ├── domain/              # 纯 catalog/parsing/blacklist/loot/duplicates
 │   ├── service.py           # LootService 门面
 │   ├── jobs.py              # 任务/取消
 │   └── api/server.py        # 标准库本地 HTTP

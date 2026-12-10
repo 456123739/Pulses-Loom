@@ -21,7 +21,7 @@ a = Analysis(
         'tlg_ui', 'tlg_ui.theme', 'tlg_ui.components', 'tlg_ui.modern_gui',
         'tlg', 'tlg.version', 'tlg.models', 'tlg.service', 'tlg.jobs',
         'tlg.domain', 'tlg.domain.catalog', 'tlg.domain.parsing',
-        'tlg.domain.blacklist', 'tlg.domain.loot',
+        'tlg.domain.blacklist', 'tlg.domain.loot', 'tlg.domain.duplicates',
         'tlg.api', 'tlg.api.server',
     ],
     hookspath=[],

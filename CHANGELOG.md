@@ -3,7 +3,7 @@
 ## 未发布（后端服务 Phase 1）
 
 - 新增 `tlg.service.LootService`：UI 无关的工作区/存档/扫描/生成门面。
-- 新增 `tlg.domain`：catalog（枪种/配件/rolls）、parsing（JSON/弹药/开火模式）、blacklist、loot 纯函数。
+- 新增 `tlg.domain`：catalog（枪种/配件/rolls）、parsing（JSON/弹药/开火模式）、blacklist、loot、duplicates 纯函数。
 - 现代 UI 生成主路径改走 `LootService.generate_detailed`，旧控制器保留回退。
 - 新增 `tlg.api.server`：标准库本地 HTTP API（health/workspace/saves/packs/jobs/cancel），只监听 127.0.0.1，Bearer token + Host 校验。
 - 新增 `tests/service_contract.py`、`tests/api_contract.py`，并接入 `tests/run_all.py`。
