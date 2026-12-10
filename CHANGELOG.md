@@ -5,6 +5,7 @@
 - 新增 `tlg.service.LootService`：UI 无关的工作区/存档/扫描/生成门面。
 - 新增 `tlg.api.server`：标准库本地 HTTP API（health/workspace/saves/packs/jobs/cancel），只监听 127.0.0.1，Bearer token + Host 校验。
 - 新增 `tests/service_contract.py`、`tests/api_contract.py`，并接入 `tests/run_all.py`。
+- 新增「枪包清单」抽屉页：工作区枪包列表 + 只读扫描预检；与生成任务互斥。
 - 现代 UI 的工作区读路径改为通过 `LootService`；旧 `ntlg_lootgen.py` 生成逻辑保留为兼容实现。
 - 该阶段不改变游戏输出；`tests/run_all.py` 全绿。
 

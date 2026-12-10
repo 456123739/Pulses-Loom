@@ -201,6 +201,7 @@ class ModernLootTableGUI:
         self._build_command_bar()
         self._build_drawer()
         self._build_advanced_drawer()
+        self._build_inventory_drawer()
         self.toast = Toast(self.root, self.fonts)
         self.toast.lift()
 
@@ -463,10 +464,15 @@ class ModernLootTableGUI:
         head.grid_columnconfigure(0, weight=1)
         SectionHeader(head, self.fonts, "02", "生成内容").grid(row=0, column=0, sticky="ew")
         ctk.CTkButton(
+            head, text="枪包清单  ↗", width=96, height=30,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.open_inventory,
+            **flat_button_kwargs("ghost"),
+        ).grid(row=0, column=1, sticky="e", padx=(0, 6))
+        ctk.CTkButton(
             head, text="高级设置  ↗", width=110, height=30,
             font=self.fonts.font(10, "bold", cjk=True), command=self.open_advanced,
             **flat_button_kwargs("ghost"),
-        ).grid(row=0, column=1, sticky="e")
+        ).grid(row=0, column=2, sticky="e")
 
         grid = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
         grid.grid(row=1, column=0, sticky="ew")
@@ -810,6 +816,119 @@ class ModernLootTableGUI:
             font=self.fonts.font(11, "bold", cjk=True),
             command=self.advanced_drawer.close, **flat_button_kwargs("primary"),
         ).grid(row=0, column=1, sticky="e")
+
+    def _build_inventory_drawer(self):
+        self.inventory_drawer = SlideDrawer(self.root, self.fonts, width=520, title="PACKS")
+        body = self.inventory_drawer.body
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_rowconfigure(2, weight=1)
+
+        head = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
+        head.grid(row=0, column=0, sticky="ew", padx=18, pady=(18, 6))
+        head.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(
+            head, text="枪包清单", anchor="w", height=28,
+            font=self.fonts.font(20, "bold", cjk=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        self.inventory_summary = self._label(
+            head, "尚未读取工作区", 10, mono=False, cjk=True, color=Palette.MUTED,
+        )
+        self.inventory_summary.grid(row=1, column=0, sticky="w", pady=(1, 0))
+
+        toolbar = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
+        toolbar.grid(row=1, column=0, sticky="ew", padx=18, pady=(10, 0))
+        toolbar.grid_columnconfigure(0, weight=1)
+        self.inventory_scan_button = ctk.CTkButton(
+            toolbar, text="扫描预检", width=104, height=34,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.scan_inventory,
+            **flat_button_kwargs("primary"),
+        )
+        self.inventory_scan_button.grid(row=0, column=0, sticky="w")
+        ctk.CTkButton(
+            toolbar, text="刷新列表", width=92, height=34,
+            font=self.fonts.font(10, cjk=True), command=self._refresh_inventory,
+            **flat_button_kwargs("secondary"),
+        ).grid(row=0, column=1, sticky="e", padx=(6, 0))
+
+        self.inventory_text = ctk.CTkTextbox(
+            body, fg_color=Palette.CONSOLE, border_width=1,
+            border_color=Palette.HAIRLINE, corner_radius=RADIUS_SM,
+            font=self.fonts.font(10, mono=True), text_color=Palette.CONSOLE_TEXT,
+            scrollbar_button_color=Palette.CONSOLE_LINE,
+            scrollbar_button_hover_color=Palette.CONSOLE_LINE,
+            wrap="word",
+        )
+        self.inventory_text.grid(row=2, column=0, sticky="nsew", padx=18, pady=(10, 8))
+        self.inventory_text.configure(state="disabled")
+
+        footer = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
+        footer.grid(row=3, column=0, sticky="ew", padx=18, pady=(0, 16))
+        footer.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(
+            footer, text="只读预检 · 不写入任何文件", anchor="w", height=18,
+            font=self.fonts.font(9, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkButton(
+            footer, text="关闭", width=90, height=34,
+            font=self.fonts.font(10, "bold", cjk=True),
+            command=self.inventory_drawer.close, **flat_button_kwargs("secondary"),
+        ).grid(row=0, column=1, sticky="e")
+
+    def _refresh_inventory(self):
+        try:
+            packs = self.backend.list_packs()
+            self.inventory_text.configure(state="normal")
+            self.inventory_text.delete("1.0", "end")
+            if not packs:
+                self.inventory_text.insert("end", "没有找到枪包。\n请检查工作区的 tacz/ 目录。\n")
+            else:
+                for index, path in enumerate(packs, 1):
+                    name = os.path.basename(path)
+                    kind = "ZIP" if path.lower().endswith(".zip") else (
+                        "DEFAULT" if name == "tacz_default_gun" else "FOLDER"
+                    )
+                    self.inventory_text.insert("end", f"{index:02d}  [{kind:7s}]  {name}\n")
+                self.inventory_text.insert("end", f"\n共 {len(packs)} 个枪包。\n")
+            self.inventory_text.configure(state="disabled")
+            self.inventory_summary.configure(text=f"{len(packs)} 个枪包 · 只读预检")
+        except Exception as exc:
+            self.inventory_summary.configure(text=f"读取失败：{exc}")
+
+    def scan_inventory(self):
+        if self.is_processing:
+            self.notify("生成任务进行中，请完成后再预检", "WARNING")
+            return
+        self.inventory_scan_button.configure(state="disabled", text="扫描中…")
+        self.inventory_summary.configure(text="正在扫描枪包，不写入文件…")
+
+        def work():
+            try:
+                summary = self.backend.scan(
+                    threads=int(self.thread_count_var.get()),
+                    lrtactical=self.lrtactical_var.get(),
+                )
+                self._ui(lambda: self._show_inventory_scan(summary))
+            except Exception as exc:
+                self._ui(lambda: self._inventory_scan_failed(str(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_inventory_scan(self, summary):
+        self.inventory_scan_button.configure(state="normal", text="扫描预检")
+        self.inventory_summary.configure(
+            text=f"{summary.packages} 包 · {summary.guns} 枪 · {summary.attachments} 配件 · {summary.melee} 近战"
+        )
+        self._append_text(
+            self.inventory_text,
+            f"\n扫描完成：{summary.guns} 枪 / {summary.attachments} 配件 / {summary.melee} 近战"
+            f"；错误 {summary.errors}，未分类 {summary.untyped}。",
+        )
+        self.notify("预检完成，未写入文件", "SUCCESS")
+
+    def _inventory_scan_failed(self, message):
+        self.inventory_scan_button.configure(state="normal", text="扫描预检")
+        self.inventory_summary.configure(text="扫描失败")
+        self.notify(message, "ERROR")
 
     def _console_text(self):
         return ctk.CTkTextbox(
@@ -1382,6 +1501,7 @@ class ModernLootTableGUI:
     def open_console(self):
         try:
             self.advanced_drawer.close()
+            self.inventory_drawer.close()
         except Exception:
             pass
         self.drawer.open()
@@ -1391,9 +1511,19 @@ class ModernLootTableGUI:
     def open_advanced(self):
         try:
             self.drawer.close()
+            self.inventory_drawer.close()
         except Exception:
             pass
         self.advanced_drawer.open()
+
+    def open_inventory(self):
+        try:
+            self.drawer.close()
+            self.advanced_drawer.close()
+        except Exception:
+            pass
+        self._refresh_inventory()
+        self.inventory_drawer.open()
 
     # ----------------------------------------------------------- processing
     def update_totals(self):

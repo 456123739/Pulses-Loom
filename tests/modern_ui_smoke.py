@@ -53,6 +53,15 @@ def main() -> int:
             return 1
         app.toast.place_forget()
 
+        # New Phase 1 page: the inventory drawer is separate from the console
+        # and can be opened without starting a generation job.
+        app.open_inventory()
+        app.root.update()
+        if not app.inventory_drawer.is_open:
+            print("FAIL: inventory drawer did not open")
+            return 1
+        app.inventory_drawer.close()
+
         # Regression: the v6 callback passed the event tuple as a single arg.
         app.is_processing = True
         app.update_progress(("extract_start", "probe.zip", 3, 1))
