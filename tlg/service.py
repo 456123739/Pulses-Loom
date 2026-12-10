@@ -115,6 +115,17 @@ class LootService:
     def list_packs(self) -> list[str]:
         return list(self.core._enumerate_packages(self.source_dir))
 
+    def raw_duplicates(self):
+        """Compatibility view used by the current desktop controller.
+
+        The structured ``duplicates()`` method is the public contract; this
+        keeps the v6 tuple shape available while the GUI migrates.
+        """
+        return self.core.find_duplicate_packages(self.source_dir)
+
+    def open_path(self, path: str) -> None:
+        self.core.open_file_in_explorer(path)
+
     def duplicates(self) -> DuplicateResult:
         raw_groups, raw_supplements = self.core.find_duplicate_packages(self.source_dir)
         groups: list[DuplicateGroup] = []

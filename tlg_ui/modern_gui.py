@@ -1514,7 +1514,7 @@ class ModernLootTableGUI:
                 return
 
         self.log("正在检测重复枪包…", "INFO")
-        duplicate_info, supplement_packages = self.core.find_duplicate_packages(self.source_dir)
+        duplicate_info, supplement_packages = self.backend.raw_duplicates()
         if duplicate_info or supplement_packages:
             self.add_duplicate_entry(duplicate_info, supplement_packages)
         if duplicate_info:
@@ -1622,7 +1622,7 @@ class ModernLootTableGUI:
     def open_output_directory(self):
         path = self.gun_main_output_dir
         if path and os.path.isdir(path):
-            self.core.open_file_in_explorer(path)
+            self.backend.open_path(path)
             self.notify("已在文件管理器中打开输出目录", "INFO")
         else:
             self.notify("输出目录还不存在，请先生成一次", "WARNING")
