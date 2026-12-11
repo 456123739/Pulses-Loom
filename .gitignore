@@ -36,3 +36,7 @@ delivery/
 
 # Per-user desktop settings
 pulses_loom_settings.json
+
+# Local Windows UI evidence
+# (downloaded artifacts; keep outside Git history)
+audit/windows-ui-*/

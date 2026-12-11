@@ -1864,6 +1864,7 @@ class ModernLootTableGUI:
             self.theme_name = palette_name
             ctk.set_appearance_mode("dark" if palette_name == "midnight" else "light")
             self.root.configure(fg_color=Palette.BG)
+            self._page_anim_token = getattr(self, "_page_anim_token", 0) + 1
             for child in list(self.root.winfo_children()):
                 try:
                     child.destroy()
