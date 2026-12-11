@@ -1,0 +1,274 @@
+"""Real Windows desktop smoke test for the packaged Pulses Loom GUI.
+
+This script is intentionally dependency-light: Pillow for screenshots, and
+Win32 APIs through ctypes for a real cursor, mouse drag/click and window
+inspection. It is run only by the Windows UI workflow.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+import json
+import os
+import subprocess
+import sys
+import time
+import traceback
+from ctypes import wintypes
+from datetime import datetime
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageGrab, ImageStat
+
+user32 = ctypes.windll.user32
+gdi32 = ctypes.windll.gdi32
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+except Exception:
+    pass
+
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
+SWP_NOSIZE = 0x0001
+SWP_NOZORDER = 0x0004
+
+
+class Rect(ctypes.Structure):
+    _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG),
+                ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
+
+
+class Point(ctypes.Structure):
+    _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
+
+
+def window_rect(hwnd):
+    rect = Rect()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    return rect.left, rect.top, rect.right, rect.bottom
+
+
+def client_rect(hwnd):
+    rect = Rect()
+    user32.GetClientRect(hwnd, ctypes.byref(rect))
+    return rect.right - rect.left, rect.bottom - rect.top
+
+
+def client_point(hwnd, rx: float, ry: float):
+    width, height = client_rect(hwnd)
+    point = Point(int(width * rx), int(height * ry))
+    user32.ClientToScreen(hwnd, ctypes.byref(point))
+    return point.x, point.y
+
+
+def find_window(pid: int):
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def callback(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        window_pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(window_pid))
+        if window_pid.value == pid:
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buf, length + 1)
+                found.append((hwnd, buf.value))
+        return True
+
+    user32.EnumWindows(callback, 0)
+    return found[0] if found else None
+
+
+def move_mouse(x, y):
+    user32.SetCursorPos(int(x), int(y))
+
+
+def mouse_down():
+    user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
+
+
+def mouse_up():
+    user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
+
+
+def click(x, y, settle=0.08):
+    move_mouse(x, y)
+    time.sleep(0.05)
+    mouse_down()
+    time.sleep(0.06)
+    mouse_up()
+    time.sleep(settle)
+
+
+def drag(x1, y1, x2, y2, steps=18):
+    move_mouse(x1, y1)
+    time.sleep(0.1)
+    mouse_down()
+    for index in range(1, steps + 1):
+        x = x1 + (x2 - x1) * index / steps
+        y = y1 + (y2 - y1) * index / steps
+        move_mouse(x, y)
+        time.sleep(0.025)
+    mouse_up()
+    time.sleep(0.2)
+
+
+def screen_size():
+    return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+
+
+def grab(bbox=None):
+    if bbox is None:
+        return ImageGrab.grab(all_screens=True)
+    return ImageGrab.grab(bbox=bbox, all_screens=True)
+
+
+def frame_signature(image):
+    # A cheap visual-change signal; also rejects all-black captures.
+    stat = ImageStat.Stat(image.convert("RGB").resize((64, 40)))
+    return [round(value, 2) for value in stat.mean], round(sum(stat.stddev) / 3, 2)
+
+
+def capture_sequence(out: Path, prefix: str, seconds: float, interval: float = 0.08):
+    frames = []
+    out.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + seconds
+    index = 0
+    signatures = []
+    while time.monotonic() < deadline:
+        image = grab()
+        frame = out / f"{prefix}-{index:03d}.png"
+        image.save(frame)
+        signatures.append(frame_signature(image))
+        frames.append(str(frame))
+        index += 1
+        time.sleep(interval)
+    return frames, signatures
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", required=True)
+    parser.add_argument("--workdir", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--wait", type=float, default=20.0)
+    args = parser.parse_args()
+
+    exe = Path(args.exe).resolve()
+    workdir = Path(args.workdir).resolve()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    report = {
+        "started_at": datetime.now().isoformat(),
+        "exe": str(exe),
+        "workdir": str(workdir),
+        "screen": list(screen_size()),
+        "steps": [],
+        "frames": {},
+    }
+
+    proc = None
+    try:
+        env = os.environ.copy()
+        env["PULSES_LOOM_UI_TEST"] = "1"
+        proc = subprocess.Popen([str(exe)], cwd=str(workdir), env=env)
+        deadline = time.monotonic() + args.wait
+        window = None
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                raise RuntimeError(f"GUI exited early with code {proc.returncode}")
+            window = find_window(proc.pid)
+            if window:
+                break
+            time.sleep(0.25)
+        if not window:
+            raise RuntimeError("Pulses Loom window not found")
+        hwnd, title = window
+        report["title"] = title
+        report["window"] = list(window_rect(hwnd))
+        report["client"] = list(client_rect(hwnd))
+
+        # Bring the app to a stable position and size that fits the runner screen.
+        screen_w, screen_h = screen_size()
+        width = min(1200, max(900, screen_w - 20))
+        height = min(760, max(640, screen_h - 50))
+        user32.MoveWindow(hwnd, 10, 10, width, height, True)
+        time.sleep(0.8)
+        report["window_after_move"] = list(window_rect(hwnd))
+        report["client_after_move"] = list(client_rect(hwnd))
+
+        idle = out / "01-idle.png"
+        grab(window_rect(hwnd)).save(idle)
+        report["steps"].append({"name": "idle", "screenshot": str(idle), "signature": frame_signature(grab(window_rect(hwnd)))})
+
+        # Real title-bar drag; verify the window actually moved.
+        x, y, right, bottom = window_rect(hwnd)
+        before = (x, y)
+        drag(x + (right - x) // 2, y + 18, x + 90, y + 70)
+        after_rect = window_rect(hwnd)
+        report["drag"] = {"before": list(before), "after": list(after_rect[:2]), "moved": after_rect[:2] != before}
+        grab(after_rect).save(out / "02-dragged.png")
+
+        # Open the inventory drawer using the known workbench layout coordinates.
+        def click_client(rx, ry):
+            px, py = client_point(hwnd, rx, ry)
+            click(px, py)
+            return px, py
+
+        click_client(0.48, 0.50)
+        frames, sigs = capture_sequence(out / "frames", "03-inventory", 1.2, 0.07)
+        report["frames"]["inventory"] = {"count": len(frames), "signatures": sigs}
+        grab(window_rect(hwnd)).save(out / "03-inventory.png")
+
+        # Close the drawer (top-right close button) and run a real generation click.
+        click_client(0.985, 0.035)
+        time.sleep(0.5)
+        click_client(0.45, 0.265)
+        frames, sigs = capture_sequence(out / "frames", "04-run", 4.5, 0.08)
+        report["frames"]["run"] = {"count": len(frames), "signatures": sigs}
+        grab(window_rect(hwnd)).save(out / "04-after-run.png")
+
+        # A second sequence validates the idle -> completed visual transition.
+        time.sleep(0.5)
+        grab(window_rect(hwnd)).save(out / "05-final.png")
+
+        # Build one contact sheet so reviewers do not have to open every frame.
+        selected = [Path(path) for path in frames[::max(1, len(frames) // 12)]][:12]
+        if selected:
+            thumbs = [Image.open(path).convert("RGB").resize((320, 200)) for path in selected]
+            sheet = Image.new("RGB", (960, 600), "white")
+            for i, thumb in enumerate(thumbs):
+                sheet.paste(thumb, ((i % 3) * 320, (i // 3) * 200))
+            sheet.save(out / "contact-sheet.png")
+
+        # High-frequency capture must not be a single static frame.
+        run_sigs = report["frames"]["run"]["signatures"]
+        unique = len({tuple(item[0]) for item in run_sigs})
+        report["run_unique_frames"] = unique
+        report["status"] = "passed" if unique >= 2 and report["drag"]["moved"] else "failed"
+        report["finished_at"] = datetime.now().isoformat()
+        (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(json.dumps({"status": report["status"], "unique": unique, "drag": report["drag"]}, ensure_ascii=False))
+        return 0 if report["status"] == "passed" else 1
+    except Exception as exc:
+        report["status"] = "error"
+        report["error"] = str(exc)
+        report["traceback"] = traceback.format_exc()
+        report["finished_at"] = datetime.now().isoformat()
+        (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

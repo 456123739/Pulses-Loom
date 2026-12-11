@@ -74,6 +74,11 @@ class ModernLootTableGUI:
         self.theme_name = apply_theme(os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME", "ink")))
         ctk.set_appearance_mode("light")
         ctk.set_default_color_theme("blue")
+        # A dedicated automation viewport keeps screenshots reproducible on
+        # small Windows CI desktops without changing the production default.
+        self._automation_mode = os.environ.get("PULSES_LOOM_UI_TEST") == "1"
+        if self._automation_mode:
+            ctk.set_widget_scaling(0.82)
 
         self.root = ctk.CTk(fg_color=Palette.BG)
         self.root.title(f"{self.app_name} — TaCZ Loot Generator")
@@ -88,8 +93,12 @@ class ModernLootTableGUI:
                 self._icon_image = icon_img
         except Exception:
             pass
-        self.root.geometry("1200x760")
-        self.root.minsize(1000, 760)
+        if self._automation_mode:
+            self.root.geometry("1000x720")
+            self.root.minsize(900, 680)
+        else:
+            self.root.geometry("1200x760")
+            self.root.minsize(1000, 760)
 
         self.fonts = TypeBook(self.root)
         self._logo_images = {}

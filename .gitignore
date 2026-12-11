@@ -30,3 +30,6 @@ desktop.ini
 # Future frontend / tooling
 node_modules/
 frontend/dist/
+
+# Local delivery bundles
+delivery/

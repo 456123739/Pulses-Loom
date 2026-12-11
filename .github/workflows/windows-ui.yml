@@ -1,0 +1,47 @@
+name: windows-ui
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows-ui:
+    name: Windows real-input UI evidence
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install build/test tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller==6.22.3 pillow
+      - name: Build Windows exe
+        run: python -m PyInstaller --noconfirm --clean Pulses-Loom.spec
+      - name: Prepare isolated workspaces
+        shell: pwsh
+        run: |
+          python tests/make_fixture.py
+          New-Item -ItemType Directory -Force -Path ui_workspace | Out-Null
+          Copy-Item dist/Pulses-Loom.exe ui_workspace/Pulses-Loom.exe
+          Copy-Item tests/fixture/tacz ui_workspace/tacz -Recurse -Force
+          $dp = "ui_workspace/saves/Summit/datapacks/nrg_maincontrol"
+          New-Item -ItemType Directory -Force -Path "$dp/data" | Out-Null
+          Set-Content -Path "$dp/pack.mcmeta" -Encoding UTF8 -Value '{"pack":{"pack_format":15,"description":"Windows UI smoke"}}'
+      - name: Run real mouse/keyboard and high-frequency screenshots
+        shell: pwsh
+        run: |
+          python tests/windows/ui_automation.py `
+            --exe ui_workspace/Pulses-Loom.exe `
+            --workdir ui_workspace `
+            --out ui-evidence
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pulses-Loom-windows-ui-evidence
+          path: ui-evidence
+          if-no-files-found: warn
