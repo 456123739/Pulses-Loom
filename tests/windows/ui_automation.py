@@ -246,11 +246,11 @@ def main() -> int:
 
         # Settings page and sidebar page transition, tested after the generation
         # has completed. Clicking the persistent rail must return to the workbench.
-        click_client(0.035, 0.265)
+        click_client(0.035, 0.32)
         settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
         report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
         grab(window_rect(hwnd)).save(out / "06-settings.png")
-        click_client(0.035, 0.11)
+        click_client(0.035, 0.16)
         time.sleep(0.5)
         grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
 
