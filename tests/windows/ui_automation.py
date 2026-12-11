@@ -239,8 +239,10 @@ def main() -> int:
         settings_frames, settings_sigs = capture_sequence(out / "frames", "05-settings", 1.2, 0.07)
         report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
         grab(window_rect(hwnd)).save(out / "05-settings.png")
-        click_client(0.90, 0.07)
-        time.sleep(0.5)
+        # Return through the sidebar rather than the small back button; this
+        # also proves that the page can be left from the persistent rail.
+        click_client(0.035, 0.11)
+        time.sleep(0.6)
         click_client(0.45, 0.265)
         frames, sigs = capture_sequence(out / "frames", "06-run", 4.5, 0.08)
         report["frames"]["run"] = {"count": len(frames), "signatures": sigs}
