@@ -34,7 +34,7 @@
 {
   "screen": [1024, 768],
   "frames": {"inventory": 10, "settings": 10, "run": 33},
-  "run_unique_frames": 8,
+  "run_unique_frames": 7,
   "drag": {"before": [10, 10], "after": [16, 42], "moved": true},
   "status": "passed"
 }
