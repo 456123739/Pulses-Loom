@@ -211,7 +211,10 @@ def main() -> int:
         # Real title-bar drag; verify the window actually moved.
         x, y, right, bottom = window_rect(hwnd)
         before = (x, y)
-        drag(x + (right - x) // 2, y + 18, x + 90, y + 70)
+        # Move down/right by a small amount so the window stays fully on the
+        # 1024x768 runner desktop; dragging to an absolute x=90 would move a
+        # 1004px-wide window mostly off-screen.
+        drag(x + (right - x) // 2, y + 18, x + (right - x) // 2 + 6, y + 50)
         after_rect = window_rect(hwnd)
         report["drag"] = {"before": list(before), "after": list(after_rect[:2]), "moved": after_rect[:2] != before}
         grab(after_rect).save(out / "02-dragged.png")
