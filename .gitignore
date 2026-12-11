@@ -33,3 +33,6 @@ frontend/dist/
 
 # Local delivery bundles
 delivery/
+
+# Per-user desktop settings
+pulses_loom_settings.json

@@ -62,6 +62,16 @@ def main() -> int:
             return 1
         app.inventory_drawer.close()
 
+        # Settings is a real page, not another drawer; its close animation must
+        # return to the workbench without leaving a cover frame behind.
+        app.show_settings()
+        app.root.update()
+        if not app.settings_page.winfo_ismapped():
+            print("FAIL: settings page did not open")
+            return 1
+        app.show_workbench()
+        app.root.update()
+
         # Regression: the v6 callback passed the event tuple as a single arg.
         app.is_processing = True
         app.update_progress(("extract_start", "probe.zip", 3, 1))

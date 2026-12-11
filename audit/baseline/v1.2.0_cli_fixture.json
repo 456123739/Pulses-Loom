@@ -1,0 +1,323 @@
+{
+  "command": {
+    "blacklist": "tests/fixture/tacz/blacklist.txt",
+    "datapack": "baseline",
+    "save": "Baseline"
+  },
+  "fixture": "tests/fixture/tacz",
+  "format": 1,
+  "generated_at": "2026-12-11T14:31:43.577987+00:00",
+  "generator": {
+    "file": "ntlg_lootgen.py",
+    "sha256": "f2fa7ac01b5d376fd184cc5c6749f6e7433ffb70bbb948f34c6a083aa63f81de",
+    "version": "Pulses Loom v1.2.0"
+  },
+  "outputs": {
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/extended_mag.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:mag_ext'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 2
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/grip.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:grip_vert'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 2
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/laser.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:laser_compact'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/muzzle.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:muzzle_supp'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 2
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/scope.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:scope_acog'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 9
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/attachments_loot_expansion/loot_tables/stock.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:attachment",
+              "tag": "{AttachmentId:'packa:stock_heavy'}",
+              "weight": 1
+            }
+          ],
+          "rolls": 2
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/dmr.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:10,GunFireMode:'SEMI',GunId:'packb:sks_tact',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:15,GunFireMode:'SEMI',GunId:'tacz:commented',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:20,GunFireMode:'SEMI',GunId:'packa:mk14',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/mg.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:100,GunFireMode:'AUTO',GunId:'tacz:fn',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/rifle.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:0,GunFireMode:'AUTO',GunId:'packa:huge_ammo',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:30,GunFireMode:'AUTO',GunId:'packa:ak',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunFireMode:'SEMI',GunId:'packa:no_ammo',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/rpg.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:1,GunFireMode:'SEMI',GunId:'tacz:rpg7',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/shotgun.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:8,GunFireMode:'AUTO',GunId:'tacz:aa12',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/smg.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:30,GunFireMode:'AUTO',GunId:'packb:mp5',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/firearms_loot_expansion/loot_tables/sniper.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:5,GunFireMode:'SEMI',GunId:'packa:awp',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/random_game/loot_tables/melee.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "lrtactical:melee",
+              "tag": "{MeleeWeaponId:\"packa:axe2\"}",
+              "weight": 6
+            },
+            {
+              "name": "lrtactical:melee",
+              "tag": "{MeleeWeaponId:\"packa:knife1\"}",
+              "weight": 6
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    },
+    "Baseline/datapacks/baseline/data/random_game/loot_tables/tacz_gun.json": {
+      "pools": [
+        {
+          "entries": [
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:0,GunFireMode:'AUTO',GunId:'packa:huge_ammo',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:1,GunFireMode:'SEMI',GunId:'tacz:rpg7',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:10,GunFireMode:'SEMI',GunId:'packb:sks_tact',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:100,GunFireMode:'AUTO',GunId:'tacz:fn',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:15,GunFireMode:'SEMI',GunId:'tacz:commented',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:20,GunFireMode:'SEMI',GunId:'packa:mk14',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:30,GunFireMode:'AUTO',GunId:'packa:ak',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:30,GunFireMode:'AUTO',GunId:'packb:mp5',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:5,GunFireMode:'SEMI',GunId:'packa:awp',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunCurrentAmmoCount:8,GunFireMode:'AUTO',GunId:'tacz:aa12',HasBulletInBarrel:1b}",
+              "weight": 1
+            },
+            {
+              "name": "tacz:modern_kinetic_gun",
+              "tag": "{GunFireMode:'SEMI',GunId:'packa:no_ammo',HasBulletInBarrel:1b}",
+              "weight": 1
+            }
+          ],
+          "rolls": 1
+        }
+      ],
+      "type": "minecraft:generic"
+    }
+  },
+  "pack_mcmeta": {
+    "pack": {
+      "description": "Pulses Loom v1.2.0 · TaCZ loot table",
+      "pack_format": 15
+    }
+  }
+}

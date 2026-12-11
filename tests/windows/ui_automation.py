@@ -227,11 +227,19 @@ def main() -> int:
         report["frames"]["inventory"] = {"count": len(frames), "signatures": sigs}
         grab(window_rect(hwnd)).save(out / "03-inventory.png")
 
-        # Close the drawer (top-right close button) and run a real generation click.
+        # Close the drawer (top-right close button), visit the Settings page,
+        # then return to the workbench; this also exercises the sidebar page
+        # transition rather than only the drawer stack.
         click_client(0.985, 0.035)
+        time.sleep(0.4)
+        click_client(0.035, 0.265)
+        settings_frames, settings_sigs = capture_sequence(out / "frames", "05-settings", 1.2, 0.07)
+        report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
+        grab(window_rect(hwnd)).save(out / "05-settings.png")
+        click_client(0.90, 0.07)
         time.sleep(0.5)
         click_client(0.45, 0.265)
-        frames, sigs = capture_sequence(out / "frames", "04-run", 4.5, 0.08)
+        frames, sigs = capture_sequence(out / "frames", "06-run", 4.5, 0.08)
         report["frames"]["run"] = {"count": len(frames), "signatures": sigs}
         grab(window_rect(hwnd)).save(out / "04-after-run.png")
 

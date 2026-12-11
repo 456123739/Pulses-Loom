@@ -215,12 +215,12 @@ saves/<save>/datapacks/<datapack>/
 {
   "pack": {
     "pack_format": 15,
-    "description": "Pulses Loom v1.1.0 · TaCZ loot table"
+    "description": "Pulses Loom v1.2.0 · TaCZ loot table"
   }
 }
 ```
 
-`pack_format=15` 对应 Minecraft 1.20.1；v1.1.0 起 description 使用 Pulses Loom 品牌（显式品牌变更）。当前对已存在文件也会覆盖（C-06）。
+`pack_format=15` 对应 Minecraft 1.20.1；v1.2.0 起 description 使用 Pulses Loom 品牌（显式品牌变更）。当前对已存在文件也会覆盖（C-06）。
 
 ### 7.3 枪械主表 `tacz_gun.json`
 

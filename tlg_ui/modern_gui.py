@@ -34,6 +34,7 @@ from .components import (
 )
 from tlg.service import LootService
 
+from .settings_store import load_settings, resolve_theme, save_settings, system_is_dark
 from .theme import (
     Palette,
     TypeBook,
@@ -66,13 +67,17 @@ def _asset_path(core, filename: str) -> str | None:
 class ModernLootTableGUI:
     """customtkinter implementation with the same public surface as the old GUI."""
 
-    def __init__(self, core):
+    def __init__(self, core, initial_state: dict | None = None):
         self.core = core
         self.app_name = getattr(core, "APP_NAME", "Pulses Loom")
-        self.app_version = getattr(core, "APP_VERSION", "1.1.0")
+        self.app_version = getattr(core, "APP_VERSION", "1.2.0")
         self.app_author = getattr(core, "APP_AUTHOR", "Pulses0 Studio")
-        self.theme_name = apply_theme(os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME", "ink")))
-        ctk.set_appearance_mode("light")
+        self.settings = load_settings(core)
+        env_theme = os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME"))
+        self.theme_name = apply_theme(resolve_theme(self.settings, env_theme))
+        self.theme_mode = self.settings.get("theme_mode", "auto")
+        self.light_palette = self.settings.get("light_palette", "ink")
+        ctk.set_appearance_mode("dark" if self.theme_name == "midnight" else "light")
         ctk.set_default_color_theme("blue")
         # A dedicated automation viewport keeps screenshots reproducible on
         # small Windows CI desktops without changing the production default.
@@ -102,7 +107,12 @@ class ModernLootTableGUI:
 
         self.fonts = TypeBook(self.root)
         self._logo_images = {}
-        for key, resource in (("header", "pulses-loom-symbol-48.png"),):
+        logo_resource = (
+            "pulses-loom-symbol-48-light.png"
+            if self.theme_name == "midnight"
+            else "pulses-loom-symbol-48.png"
+        )
+        for key, resource in (("header", logo_resource),):
             path = _asset_path(core, resource)
             if path:
                 try:
@@ -137,13 +147,13 @@ class ModernLootTableGUI:
 
         self.nrg_var = ctk.BooleanVar(value=True)
         self.nrg_mode = True
-        self.lrtactical_var = ctk.BooleanVar(value=True)
-        self.thread_count_var = ctk.StringVar(value="4")
+        self.lrtactical_var = ctk.BooleanVar(value=bool(self.settings.get("lrtactical", True)))
+        self.thread_count_var = ctk.StringVar(value=str(self.settings.get("threads", "4")))
         self.generate_guns_var = ctk.BooleanVar(value=True)
         self.generate_type_tables_var = ctk.BooleanVar(value=True)
         self.generate_melee_var = ctk.BooleanVar(value=True)
         self.generate_attachment_var = ctk.BooleanVar(value=True)
-        self.open_files_var = ctk.BooleanVar(value=False)
+        self.open_files_var = ctk.BooleanVar(value=bool(self.settings.get("open_files", False)))
 
         self.blacklist_file_path = os.path.join(self.source_dir, "blacklist.txt")
         self.blacklist_file_var = ctk.StringVar(value=self.blacklist_file_path)
@@ -175,6 +185,8 @@ class ModernLootTableGUI:
             "package": "无", "guns": 0, "attachments": 0, "melee": 0,
         }
         self._progress_tick_token = 0
+        self._settings_open = False
+        self._page_anim_token = 0
         self._build_ui()
         self._install_compat_aliases()
         self._bind_shortcuts()
@@ -187,10 +199,39 @@ class ModernLootTableGUI:
             self._apply_nrg_settings(show_warning=False)
         self.load_saves_list()
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
+        self.root.after(5000, self._poll_auto_theme)
 
         self.log(f"{self.app_name} workbench · local mode", "INFO")
         self.log(f"运行目录: {self.runtime_path}", "INFO")
         self.log("未上传任何数据；所有处理都在本机完成。", "INFO")
+        if initial_state:
+            self._restore_state(initial_state)
+
+    def _restore_state(self, state: dict) -> None:
+        """Restore the workbench after a theme-driven window rebuild."""
+        try:
+            workspace_root = state.get("workspace_root")
+            if workspace_root and os.path.isdir(workspace_root):
+                self.workspace_root = workspace_root
+                self.source_dir = state.get("source_dir") or os.path.join(workspace_root, "tacz")
+                self.backend.source_dir = self.source_dir
+                self.backend.saves_root = self.core.get_saves_directory()
+                self.backend.blacklist_path = state.get("blacklist_path") or self.backend.blacklist_path
+                self.blacklist_file_path = self.backend.blacklist_path
+                self.blacklist_file_var.set(self.blacklist_file_path)
+                self.load_saves_list()
+                save = state.get("save")
+                datapack = state.get("datapack")
+                if save and save in self.saves_list:
+                    self.current_save.set(save)
+                    self.save_combo.set(save)
+                    self.load_datapacks_list(save)
+                    if datapack and datapack in self.datapacks_list:
+                        self.current_datapack.set(datapack)
+                        self.datapack_combo.set(datapack)
+                    self.update_output_paths()
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
@@ -199,8 +240,13 @@ class ModernLootTableGUI:
 
         self._build_rail()
 
-        self.content = ctk.CTkFrame(self.root, fg_color="transparent", corner_radius=0)
-        self.content.grid(row=0, column=1, sticky="nsew", padx=(0, 18), pady=14)
+        self.page_host = ctk.CTkFrame(self.root, fg_color=Palette.BG, corner_radius=0)
+        self.page_host.grid(row=0, column=1, sticky="nsew")
+        self.page_host.grid_columnconfigure(0, weight=1)
+        self.page_host.grid_rowconfigure(0, weight=1)
+
+        self.content = ctk.CTkFrame(self.page_host, fg_color="transparent", corner_radius=0)
+        self.content.grid(row=0, column=0, sticky="nsew", padx=(0, 18), pady=14)
         self.content.grid_columnconfigure(0, weight=1)
         self.content.grid_rowconfigure(3, weight=1)
 
@@ -211,7 +257,9 @@ class ModernLootTableGUI:
         self._build_drawer()
         self._build_advanced_drawer()
         self._build_inventory_drawer()
+        self._build_settings_page()
         self.toast = Toast(self.root, self.fonts)
+        self._set_nav_active("工作台")
         self.toast.lift()
 
     def _install_compat_aliases(self):
@@ -252,16 +300,20 @@ class ModernLootTableGUI:
 
         nav = ctk.CTkFrame(self.rail, fg_color="transparent", corner_radius=0)
         nav.grid(row=2, column=0, pady=(30, 0), sticky="n")
+        self.nav_buttons = {}
         for text, command in (
-            ("运行", self.start_processing),
+            ("工作台", self.show_workbench),
             ("日志", self.open_console),
             ("帮助", self.show_guide),
+            ("设置", self.show_settings),
         ):
-            ctk.CTkButton(
+            button = ctk.CTkButton(
                 nav, text=text, width=46, height=36,
                 font=self.fonts.font(9, "bold", mono=True),
                 command=command, **flat_button_kwargs("ghost"),
-            ).pack(pady=5)
+            )
+            button.pack(pady=5)
+            self.nav_buttons[text] = button
 
         bottom = ctk.CTkFrame(self.rail, fg_color="transparent", corner_radius=0)
         bottom.grid(row=3, column=0, pady=(0, 18))
@@ -477,11 +529,7 @@ class ModernLootTableGUI:
             font=self.fonts.font(10, "bold", cjk=True), command=self.open_inventory,
             **flat_button_kwargs("ghost"),
         ).grid(row=0, column=1, sticky="e", padx=(0, 6))
-        ctk.CTkButton(
-            head, text="高级设置  ↗", width=110, height=30,
-            font=self.fonts.font(10, "bold", cjk=True), command=self.open_advanced,
-            **flat_button_kwargs("ghost"),
-        ).grid(row=0, column=2, sticky="e")
+        # Advanced/global options now live on the Settings page.
 
         grid = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
         grid.grid(row=1, column=0, sticky="ew")
@@ -1507,17 +1555,375 @@ class ModernLootTableGUI:
         if notify:
             self.notify("日志已清空", "INFO")
 
+    # -------------------------------------------------------------- pages
+    def _page_width(self):
+        try:
+            return max(1, self.page_host.winfo_width())
+        except Exception:
+            return 1200
+
+    def _set_nav_active(self, active: str):
+        for label, button in getattr(self, "nav_buttons", {}).items():
+            try:
+                button.configure(
+                    fg_color=Palette.SURFACE_SUNKEN if label == active else "transparent",
+                    text_color=Palette.INK if label == active else Palette.INK_SOFT,
+                )
+            except Exception:
+                pass
+
+    def show_settings(self):
+        if self.is_processing:
+            self.notify("生成任务进行中，完成后再打开设置", "WARNING")
+            return
+        if self._settings_open:
+            return
+        self._settings_open = True
+        self._set_nav_active("设置")
+        try:
+            self.drawer.close()
+            self.advanced_drawer.close()
+            self.inventory_drawer.close()
+        except Exception:
+            pass
+        width = self._page_width()
+        self.settings_page.place(x=width, y=0, relwidth=1, relheight=1)
+        self.settings_page.lift()
+        self._animate_page(0)
+
+    def show_workbench(self):
+        self._set_nav_active("工作台")
+        if not self._settings_open:
+            return
+        self._settings_open = False
+        self._animate_page(self._page_width(), close=True)
+
+    def _animate_page(self, target_x: int, close: bool = False):
+        self._page_anim_token += 1
+        token = self._page_anim_token
+        try:
+            start_x = self.settings_page.winfo_x()
+        except Exception:
+            start_x = target_x
+        steps = 16
+
+        def tick(i=0):
+            if token != self._page_anim_token:
+                return
+            t = min(1.0, i / steps)
+            eased = 1 - (1 - t) ** 3
+            x = int(start_x + (target_x - start_x) * eased)
+            try:
+                self.settings_page.place_configure(x=x)
+            except Exception:
+                return
+            if i < steps:
+                self.root.after(14, lambda: tick(i + 1))
+            elif close:
+                self.settings_page.place_forget()
+
+        tick()
+
+    def _build_settings_page(self):
+        self.settings_page = ctk.CTkFrame(self.page_host, fg_color=Palette.BG, corner_radius=0)
+        self.settings_page.grid_columnconfigure(0, weight=1)
+        self.settings_page.grid_rowconfigure(1, weight=1)
+
+        header = ctk.CTkFrame(self.settings_page, fg_color="transparent", corner_radius=0)
+        header.grid(row=0, column=0, sticky="ew", padx=28, pady=(22, 10))
+        header.grid_columnconfigure(0, weight=1)
+        ctk.CTkLabel(
+            header, text="SETTINGS / 设置", anchor="w", height=30,
+            font=self.fonts.font(22, "bold", mono=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            header, text="外观、生成默认值与工作区。常用操作仍留在工作台。",
+            anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+        ctk.CTkButton(
+            header, text="返回工作台  ←", width=126, height=34,
+            font=self.fonts.font(10, "bold", cjk=True), command=self.show_workbench,
+            **flat_button_kwargs("secondary"),
+        ).grid(row=0, column=1, rowspan=2, sticky="e")
+
+        scroll = ctk.CTkScrollableFrame(
+            self.settings_page, fg_color=Palette.BG, corner_radius=0,
+            scrollbar_button_color=Palette.HAIRLINE_STRONG,
+            scrollbar_button_hover_color=Palette.MUTED,
+        )
+        scroll.grid(row=1, column=0, sticky="nsew", padx=22, pady=(0, 18))
+        scroll.grid_columnconfigure(0, weight=1)
+        self.settings_scroll = scroll
+
+        # Appearance
+        card = TechCard(scroll, self.fonts, padding=18)
+        card.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        inner = card.inner
+        ctk.CTkLabel(
+            inner, text="外观", anchor="w", height=24,
+            font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            inner, text="白昼与夜间共用同一布局，只有色彩与对比度变化。自动模式跟随系统。",
+            anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=0, sticky="w", pady=(2, 12))
+        inner.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(
+            inner, text="主题模式", anchor="w", height=20,
+            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        ).grid(row=2, column=0, sticky="w", padx=(0, 14), pady=4)
+        mode_display = {"auto": "自动", "light": "白昼", "dark": "夜间"}
+        self.theme_mode_display = ctk.StringVar(value=mode_display.get(self.theme_mode, "自动"))
+        self.theme_mode_selector = ctk.CTkSegmentedButton(
+            inner, values=["自动", "白昼", "夜间"], variable=self.theme_mode_display,
+            height=32, font=self.fonts.font(10, "bold", cjk=True),
+            command=self._on_theme_mode_change,
+            fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
+            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
+            unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
+        )
+        self.theme_mode_selector.grid(row=2, column=1, sticky="w", pady=4)
+
+        ctk.CTkLabel(
+            inner, text="白昼配色", anchor="w", height=20,
+            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        ).grid(row=3, column=0, sticky="w", padx=(0, 14), pady=4)
+        palette_display = {"ink": "水墨", "frost": "霜银", "celadon": "青瓷"}
+        self.light_palette_display = ctk.StringVar(value=palette_display.get(self.light_palette, "水墨"))
+        self.light_palette_selector = ctk.CTkSegmentedButton(
+            inner, values=["水墨", "霜银", "青瓷"], variable=self.light_palette_display,
+            height=32, font=self.fonts.font(10, "bold", cjk=True),
+            command=self._on_light_palette_change,
+            fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
+            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
+            unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
+        )
+        self.light_palette_selector.grid(row=3, column=1, sticky="w", pady=4)
+        ctk.CTkLabel(
+            inner, text="夜间使用冷色深蓝纸面与冰蓝信号色；修改后界面会重新载入。",
+            anchor="w", height=18, font=self.fonts.font(9, cjk=True), text_color=Palette.MUTED_LIGHT,
+        ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+
+        # Generation defaults
+        card = TechCard(scroll, self.fonts, padding=18)
+        card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        inner = card.inner
+        ctk.CTkLabel(
+            inner, text="生成默认值", anchor="w", height=24,
+            font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            inner, text="这些选项不常改；工作台只保留本次生成需要的开关。",
+            anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=0, sticky="w", pady=(2, 12))
+        inner.grid_columnconfigure(1, weight=1)
+
+        ctk.CTkLabel(
+            inner, text="线程", anchor="w", height=20,
+            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        ).grid(row=2, column=0, sticky="w", padx=(0, 14), pady=4)
+        self.settings_thread_selector = ctk.CTkSegmentedButton(
+            inner, values=["2", "4", "6", "8"], variable=self.thread_count_var,
+            height=32, font=self.fonts.font(10, "bold", mono=True),
+            command=lambda _value: self._save_settings(),
+            fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
+            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
+            unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
+        )
+        self.settings_thread_selector.grid(row=2, column=1, sticky="w", pady=4)
+
+        switches = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
+        switches.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ctk.CTkSwitch(
+            switches, text="lrtactical 适配", variable=self.lrtactical_var,
+            command=self._save_settings, font=self.fonts.font(10, cjk=True),
+            progress_color=Palette.INK, fg_color=Palette.HAIRLINE_STRONG,
+            button_color=Palette.SURFACE, text_color=Palette.INK_SOFT,
+            width=140, height=24, switch_width=34, switch_height=18,
+            border_width=1, border_color=Palette.HAIRLINE_STRONG,
+        ).pack(side="left", padx=(0, 18))
+        ctk.CTkSwitch(
+            switches, text="完成后打开主表", variable=self.open_files_var,
+            command=self._save_settings, font=self.fonts.font(10, cjk=True),
+            progress_color=Palette.INK, fg_color=Palette.HAIRLINE_STRONG,
+            button_color=Palette.SURFACE, text_color=Palette.INK_SOFT,
+            width=170, height=24, switch_width=34, switch_height=18,
+            border_width=1, border_color=Palette.HAIRLINE_STRONG,
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            inner, text="黑名单", anchor="w", height=20,
+            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        ).grid(row=4, column=0, sticky="w", padx=(0, 14), pady=(12, 4))
+        black = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
+        black.grid(row=4, column=1, sticky="ew", pady=(12, 4))
+        black.grid_columnconfigure(0, weight=1)
+        self.settings_blacklist_entry = ctk.CTkEntry(
+            black, textvariable=self.blacklist_file_var, height=30,
+            font=self.fonts.font(9, mono=True), fg_color=Palette.SURFACE_ALT,
+            border_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
+        )
+        self.settings_blacklist_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        ctk.CTkButton(
+            black, text="浏览", width=54, height=30, font=self.fonts.font(9, cjk=True),
+            command=self._browse_settings_blacklist, **flat_button_kwargs("secondary"),
+        ).grid(row=0, column=1, padx=(0, 4))
+        ctk.CTkButton(
+            black, text="重置", width=54, height=30, font=self.fonts.font(9, cjk=True),
+            command=self._reset_settings_blacklist, **flat_button_kwargs("ghost"),
+        ).grid(row=0, column=2)
+
+        # Workspace / about
+        card = TechCard(scroll, self.fonts, padding=18)
+        card.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        inner = card.inner
+        ctk.CTkLabel(
+            inner, text="工作区与关于", anchor="w", height=24,
+            font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            inner, text=f"Pulses Loom v{self.app_version}  ·  Pulses0 Studio  ·  本地运行",
+            anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=0, sticky="w", pady=(2, 8))
+        ctk.CTkLabel(
+            inner, text=f"运行目录  {self.runtime_path}", anchor="w", height=18,
+            font=self.fonts.font(9, mono=True), text_color=Palette.MUTED_LIGHT,
+        ).grid(row=2, column=0, sticky="w")
+        ctk.CTkButton(
+            inner, text="打开工作区目录", width=148, height=34,
+            font=self.fonts.font(10, "bold", cjk=True), command=self._open_workspace,
+            **flat_button_kwargs("secondary"),
+        ).grid(row=3, column=0, sticky="w", pady=(10, 0))
+
+        self.settings_status = self._label(
+            self.settings_page, "", 9, mono=False, cjk=True, color=Palette.MUTED,
+        )
+        self.settings_status.grid(row=2, column=0, sticky="w", padx=28, pady=(0, 12))
+
+    def _on_theme_mode_change(self, display: str):
+        self.theme_mode = {"自动": "auto", "白昼": "light", "夜间": "dark"}.get(display, "auto")
+        self.settings["theme_mode"] = self.theme_mode
+        self._save_settings()
+        target = resolve_theme(self.settings, os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME")))
+        if target != self.theme_name:
+            self._restart_with_theme(target)
+
+    def _on_light_palette_change(self, display: str):
+        self.light_palette = {"水墨": "ink", "霜银": "frost", "青瓷": "celadon"}.get(display, "ink")
+        self.settings["light_palette"] = self.light_palette
+        self._save_settings()
+        if self.theme_mode in ("light", "auto"):
+            target = resolve_theme(self.settings, os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME")))
+            if target != self.theme_name:
+                self._restart_with_theme(target)
+
+    def _save_settings(self):
+        if hasattr(self, "settings"):
+            self.settings.update({
+                "theme_mode": self.theme_mode,
+                "light_palette": self.light_palette,
+                "threads": self.thread_count_var.get(),
+                "lrtactical": bool(self.lrtactical_var.get()),
+                "open_files": bool(self.open_files_var.get()),
+            })
+            save_settings(self.core, self.settings)
+
+    def _browse_settings_blacklist(self):
+        self.browse_blacklist_file()
+        self._save_settings()
+
+    def _reset_settings_blacklist(self):
+        self.reset_blacklist_file()
+        self._save_settings()
+
+    def _open_workspace(self):
+        try:
+            self.backend.open_path(self.workspace_root)
+            self.notify("已打开工作区目录", "INFO")
+        except Exception as exc:
+            self.notify(str(exc), "ERROR")
+
+    def _restart_with_theme(self, palette_name: str):
+        """Rebuild the widget tree in place when the theme changes.
+
+        The palette is applied at construction time for every CTk widget, so a
+        full in-place rebuild is safer (and much faster) than trying to recolor
+        hundreds of existing canvases. The root window itself is kept, which
+        avoids the white flash and orphan window that a destroy/recreate root
+        can leave behind on some Windows/X11 window managers.
+        """
+        if self.is_processing:
+            self.notify("生成任务进行中，完成后再切换主题", "WARNING")
+            return
+        reopen_settings = self._settings_open
+        self.settings["theme_mode"] = self.theme_mode
+        self.settings["light_palette"] = self.light_palette
+        save_settings(self.core, self.settings)
+        try:
+            apply_theme(palette_name)
+            self.theme_name = palette_name
+            ctk.set_appearance_mode("dark" if palette_name == "midnight" else "light")
+            self.root.configure(fg_color=Palette.BG)
+            for child in list(self.root.winfo_children()):
+                try:
+                    child.destroy()
+                except Exception:
+                    pass
+            self._settings_open = False
+            self._logo_images = {}
+            logo_resource = (
+                "pulses-loom-symbol-48-light.png"
+                if palette_name == "midnight"
+                else "pulses-loom-symbol-48.png"
+            )
+            logo_path = _asset_path(self.core, logo_resource)
+            if logo_path:
+                try:
+                    self._logo_images["header"] = tk.PhotoImage(file=logo_path)
+                except Exception:
+                    self._logo_images["header"] = None
+            self._build_ui()
+            self._install_compat_aliases()
+            self.load_saves_list()
+            self._set_step(0)
+            self._set_metrics(0, 0, 0)
+            self.root.update_idletasks()
+            if reopen_settings:
+                self.root.after(120, self.show_settings)
+        except Exception as exc:
+            print(f"主题切换失败: {exc}")
+
+    def _poll_auto_theme(self):
+        try:
+            if self.theme_mode == "auto" and not self.is_processing:
+                env_theme = os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME"))
+                target = resolve_theme(self.settings, env_theme)
+                if target != self.theme_name:
+                    self._restart_with_theme(target)
+                    return
+        except Exception:
+            pass
+        try:
+            self.root.after(5000, self._poll_auto_theme)
+        except Exception:
+            pass
+
     def open_console(self):
+        if getattr(self, "_settings_open", False):
+            self.show_workbench()
         try:
             self.advanced_drawer.close()
             self.inventory_drawer.close()
         except Exception:
             pass
+        self._set_nav_active("日志")
         self.drawer.open()
         self.console_tabs.set("日志")
         self._switch_console_tab("日志")
 
     def open_advanced(self):
+        if getattr(self, "_settings_open", False):
+            self.show_workbench()
         try:
             self.drawer.close()
             self.inventory_drawer.close()
@@ -1526,12 +1932,15 @@ class ModernLootTableGUI:
         self.advanced_drawer.open()
 
     def open_inventory(self):
+        if getattr(self, "_settings_open", False):
+            self.show_workbench()
         try:
             self.drawer.close()
             self.advanced_drawer.close()
         except Exception:
             pass
         self._refresh_inventory()
+        self._set_nav_active("工作台")
         self.inventory_drawer.open()
 
     # ----------------------------------------------------------- processing
@@ -1946,7 +2355,7 @@ class ModernLootTableGUI:
         text = (
             "1. 将 Pulses Loom 放在整合包目录，确保旁边有 saves/ 与 tacz/。\n"
             "2. 选择存档与数据包；没有数据包时可新建。\n"
-            "3. 生成内容默认全开；高级设置里可改线程与黑名单。\n"
+            "3. 生成内容默认全开；侧边栏“设置”可改主题、线程与黑名单。\n"
             "4. 点击“开始生成”。控制台会显示完整日志与问题。\n\n"
             "快捷键：Ctrl+Enter 开始，Ctrl+` 打开控制台。"
         )

@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Pulses Loom v1.1.0 — the UI is customtkinter; the processing core is the
+# Pulses Loom v1.2.0 — the UI is customtkinter; the processing core is the
 # audited v6 implementation in ntlg_lootgen.py.
 from PyInstaller.utils.hooks import collect_data_files
 
@@ -18,7 +18,7 @@ a = Analysis(
         'tkinter', 'tkinter.ttk', 'tkinter.scrolledtext', 'tkinter.filedialog',
         'tkinter.messagebox', 'tkinter.font',
         'customtkinter', 'darkdetect', 'packaging',
-        'tlg_ui', 'tlg_ui.theme', 'tlg_ui.components', 'tlg_ui.modern_gui',
+        'tlg_ui', 'tlg_ui.theme', 'tlg_ui.components', 'tlg_ui.modern_gui', 'tlg_ui.settings_store',
         'tlg', 'tlg.version', 'tlg.models', 'tlg.service', 'tlg.jobs',
         'tlg.domain', 'tlg.domain.catalog', 'tlg.domain.parsing',
         'tlg.domain.blacklist', 'tlg.domain.loot', 'tlg.domain.duplicates',
