@@ -70,12 +70,16 @@ def find_window(pid: int):
             return True
         window_pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(window_pid))
-        if window_pid.value == pid:
-            length = user32.GetWindowTextLengthW(hwnd)
-            if length:
-                buf = ctypes.create_unicode_buffer(length + 1)
-                user32.GetWindowTextW(hwnd, buf, length + 1)
-                found.append((hwnd, buf.value))
+        length = user32.GetWindowTextLengthW(hwnd)
+        if not length:
+            return True
+        buf = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        title = buf.value
+        # PyInstaller one-file mode has a bootloader parent and a child process;
+        # match the product title as well as the original PID.
+        if "Pulses Loom" in title or "TaCZ Loot Generator" in title or window_pid.value == pid:
+            found.append((hwnd, title))
         return True
 
     user32.EnumWindows(callback, 0)
@@ -263,7 +267,12 @@ def main() -> int:
         return 1
     finally:
         if proc is not None and proc.poll() is None:
-            proc.terminate()
+            # One-file PyInstaller has a child process; terminate the tree.
+            subprocess.run(
+                ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                capture_output=True,
+                check=False,
+            )
             try:
                 proc.wait(timeout=5)
             except Exception:
