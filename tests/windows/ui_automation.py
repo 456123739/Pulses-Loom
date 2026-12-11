@@ -230,19 +230,11 @@ def main() -> int:
         report["frames"]["inventory"] = {"count": len(frames), "signatures": sigs}
         grab(window_rect(hwnd)).save(out / "03-inventory.png")
 
-        # Close the drawer (top-right close button), visit the Settings page,
-        # then return to the workbench; this also exercises the sidebar page
-        # transition rather than only the drawer stack.
+        # Close the drawer (top-right close button), then run a real generation
+        # click. The settings page is visited after generation so a coordinate
+        # miss on the optional page cannot prevent the core smoke run.
         click_client(0.985, 0.035)
         time.sleep(0.4)
-        click_client(0.035, 0.265)
-        settings_frames, settings_sigs = capture_sequence(out / "frames", "05-settings", 1.2, 0.07)
-        report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
-        grab(window_rect(hwnd)).save(out / "05-settings.png")
-        # Return through the sidebar rather than the small back button; this
-        # also proves that the page can be left from the persistent rail.
-        click_client(0.035, 0.11)
-        time.sleep(0.6)
         click_client(0.45, 0.265)
         frames, sigs = capture_sequence(out / "frames", "06-run", 4.5, 0.08)
         report["frames"]["run"] = {"count": len(frames), "signatures": sigs}
@@ -251,6 +243,16 @@ def main() -> int:
         # A second sequence validates the idle -> completed visual transition.
         time.sleep(0.5)
         grab(window_rect(hwnd)).save(out / "05-final.png")
+
+        # Settings page and sidebar page transition, tested after the generation
+        # has completed. Clicking the persistent rail must return to the workbench.
+        click_client(0.035, 0.265)
+        settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
+        report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
+        grab(window_rect(hwnd)).save(out / "06-settings.png")
+        click_client(0.035, 0.11)
+        time.sleep(0.5)
+        grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
 
         # Build one contact sheet so reviewers do not have to open every frame.
         selected = [Path(path) for path in frames[::max(1, len(frames) // 12)]][:12]
