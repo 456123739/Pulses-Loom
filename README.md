@@ -12,7 +12,7 @@ Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 
 
 - 新增侧边栏「设置」独立页面，集中管理外观、线程、黑名单、lrtactical 等不常改配置。
 - 新增 **Midnight 冷夜**深色双色调与自动跟随系统昼夜模式；工作台/设置页弹性滑入切换。
-- Windows CI 真实鼠标拖动、点击与高频截图自动化验证。
+- Windows CI 真实鼠标拖动、点击与高频截图自动化验证；证据见 `docs/audit/WINDOWS_UI.md` 与 `audit/windows-ui-v1.2-*.png`。
 
 ## v1.1.0 更新
 
