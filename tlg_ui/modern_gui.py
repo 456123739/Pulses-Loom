@@ -70,7 +70,7 @@ class ModernLootTableGUI:
     def __init__(self, core, initial_state: dict | None = None):
         self.core = core
         self.app_name = getattr(core, "APP_NAME", "Pulses Loom")
-        self.app_version = getattr(core, "APP_VERSION", "1.2.0")
+        self.app_version = getattr(core, "APP_VERSION", "1.2.1")
         self.app_author = getattr(core, "APP_AUTHOR", "Pulses0 Studio")
         self.settings = load_settings(core)
         env_theme = os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME"))

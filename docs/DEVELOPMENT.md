@@ -104,13 +104,13 @@ DISPLAY=:99 .venv/bin/python tests/e2e_dup_gui.py
 .venv/bin/python tests/baseline/check_baseline.py
 ```
 
-输出 `PASS: 15 outputs match the v1.2.0 semantic baseline` 即通过。
+输出 `PASS: 15 outputs match the v1.2.1 semantic baseline` 即通过。
 
 重新生成基线（只在**有意**改变游戏输出时）：
 
 ```bash
 .venv/bin/python tests/baseline/capture_baseline.py
-git diff -- audit/baseline/v1.2.0_cli_fixture.json
+git diff -- audit/baseline/v1.2.1_cli_fixture.json
 ```
 
 重新生成后必须在 PR/变更记录中说明：哪个输出变了、为什么、对游戏掉落的影响。
