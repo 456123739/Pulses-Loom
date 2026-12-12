@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
-OUT_FILE = os.path.join(ROOT, "audit", "baseline", "v1.2.1_cli_fixture.json")
+OUT_FILE = os.path.join(ROOT, "audit", "baseline", "v1.2.2_cli_fixture.json")
 
 
 def sha256_file(path: str) -> str:
@@ -85,7 +85,7 @@ def main() -> int:
             "generator": {
                 "file": "ntlg_lootgen.py",
                 "sha256": sha256_file(os.path.join(ROOT, "ntlg_lootgen.py")),
-                "version": "Pulses Loom v1.2.1",
+                "version": "Pulses Loom v1.2.2",
             },
             "fixture": "tests/fixture/tacz",
             "command": {

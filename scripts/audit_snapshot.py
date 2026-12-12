@@ -60,7 +60,7 @@ def main() -> int:
     metrics = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "project": "Pulses Loom",
-        "version": "Pulses Loom v1.2.1",
+        "version": "Pulses Loom v1.2.2",
         "git": {
             "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
             "commit": git("rev-parse", "HEAD"),

@@ -70,7 +70,7 @@ class ModernLootTableGUI:
     def __init__(self, core, initial_state: dict | None = None):
         self.core = core
         self.app_name = getattr(core, "APP_NAME", "Pulses Loom")
-        self.app_version = getattr(core, "APP_VERSION", "1.2.1")
+        self.app_version = getattr(core, "APP_VERSION", "1.2.2")
         self.app_author = getattr(core, "APP_AUTHOR", "Pulses0 Studio")
         self.settings = load_settings(core)
         env_theme = os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME"))
@@ -108,9 +108,9 @@ class ModernLootTableGUI:
         self.fonts = TypeBook(self.root)
         self._logo_images = {}
         logo_resource = (
-            "pulses-loom-symbol-48-light.png"
+            "pulses-loom-mark-h56-light.png"
             if self.theme_name == "midnight"
-            else "pulses-loom-symbol-48.png"
+            else "pulses-loom-mark-h56.png"
         )
         for key, resource in (("header", logo_resource),):
             path = _asset_path(core, resource)
@@ -297,18 +297,16 @@ class ModernLootTableGUI:
         self.rail.grid_propagate(False)
         self.rail.grid_rowconfigure(2, weight=1)
 
-        brand = ctk.CTkFrame(self.rail, width=40, height=40, fg_color=Palette.INK, corner_radius=6)
+        brand = ctk.CTkFrame(
+            self.rail, width=40, height=40, fg_color=Palette.SURFACE_ALT,
+            border_width=1, border_color=Palette.HAIRLINE, corner_radius=6,
+        )
         brand.grid(row=0, column=0, pady=(20, 2))
         brand.grid_propagate(False)
         ctk.CTkLabel(
-            brand, text="P", font=self.fonts.font(21, "bold", mono=True),
-            text_color=Palette.SURFACE,
+            brand, text="PL", font=self.fonts.font(15, "bold", mono=True),
+            text_color=Palette.INK,
         ).place(relx=0.5, rely=0.5, anchor="center")
-        ctk.CTkLabel(
-            self.rail, text="PL", font=self.fonts.font(9, "bold", mono=True),
-            text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="n", pady=(0, 4))
-
         nav = ctk.CTkFrame(self.rail, fg_color="transparent", corner_radius=0)
         nav.grid(row=2, column=0, pady=(30, 0), sticky="n")
         self.nav_buttons = {}
@@ -346,9 +344,11 @@ class ModernLootTableGUI:
         mark.grid(row=0, column=0, sticky="w")
         mark.grid_columnconfigure(1, weight=1)
         if self._logo_images.get("header"):
+            # Keep the mark's own aspect ratio; squeezing the lockup into a
+            # square box made it look like a smudge.
             ctk.CTkLabel(
-                mark, image=self._logo_images["header"], text="", width=48, height=48,
-            ).grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 10))
+                mark, image=self._logo_images["header"], text="", width=90, height=56,
+            ).grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 12))
         ctk.CTkLabel(
             mark, text="PULSES LOOM", font=self.fonts.font(22, "bold", mono=True),
             text_color=Palette.INK, anchor="w",
@@ -639,9 +639,9 @@ class ModernLootTableGUI:
             metrics.grid_columnconfigure(index, weight=1, uniform="metric")
         self.metric_guns = MetricCard(metrics, self.fonts, "FIREARMS", "枪械", Palette.INK)
         self.metric_guns.grid(row=0, column=0, sticky="ew", padx=(0, 5))
-        self.metric_attachments = MetricCard(metrics, self.fonts, "ATTACH", "配件", Palette.SIGNAL)
+        self.metric_attachments = MetricCard(metrics, self.fonts, "ATTACH", "配件", Palette.INK)
         self.metric_attachments.grid(row=0, column=1, sticky="ew", padx=5)
-        self.metric_melee = MetricCard(metrics, self.fonts, "MELEE", "近战", Palette.MUTED)
+        self.metric_melee = MetricCard(metrics, self.fonts, "MELEE", "近战", Palette.INK)
         self.metric_melee.grid(row=0, column=2, sticky="ew", padx=(5, 0))
 
         self.elapsed_label = self._label(
@@ -1642,6 +1642,20 @@ class ModernLootTableGUI:
 
         tick()
 
+    def _settings_row(self, parent, label_text: str):
+        """One form row: fixed-width label on the left, control right after it.
+
+        Using a horizontal row (instead of a two-column grid) keeps controls
+        anchored next to their label even when the panel is very wide.
+        """
+        row = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
+        row.pack(fill="x", pady=3)
+        ctk.CTkLabel(
+            row, text=label_text, anchor="w", width=112, height=20,
+            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        ).pack(side="left")
+        return row
+
     def _build_settings_page(self):
         self.settings_page = ctk.CTkFrame(self.page_host, fg_color=Palette.BG, corner_radius=0)
         self.settings_page.grid_columnconfigure(0, weight=1)
@@ -1669,154 +1683,150 @@ class ModernLootTableGUI:
             scrollbar_button_color=Palette.HAIRLINE_STRONG,
             scrollbar_button_hover_color=Palette.MUTED,
         )
-        scroll.grid(row=1, column=0, sticky="nsew", padx=22, pady=(0, 18))
+        scroll.grid(row=1, column=0, sticky="nsew", padx=22, pady=(0, 12))
+        # One centred column keeps long settings pages readable on wide screens.
         scroll.grid_columnconfigure(0, weight=1)
+        scroll.grid_columnconfigure(1, minsize=820)
+        scroll.grid_columnconfigure(2, weight=1)
         self.settings_scroll = scroll
 
-        # Appearance
+        # --- appearance -------------------------------------------------
         card = TechCard(scroll, self.fonts, padding=18)
-        card.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        card.grid(row=0, column=1, sticky="ew", pady=(0, 12))
         inner = card.inner
         ctk.CTkLabel(
             inner, text="外观", anchor="w", height=24,
             font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
-        ).grid(row=0, column=0, sticky="w")
+        ).pack(anchor="w")
         ctk.CTkLabel(
-            inner, text="白昼与夜间共用同一布局，只有色彩与对比度变化。自动模式跟随系统。",
+            inner, text="白昼与夜间共用同一布局，只有色彩与对比度变化；自动模式跟随系统。",
             anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(2, 12))
-        inner.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(
-            inner, text="主题模式", anchor="w", height=20,
-            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
-        ).grid(row=2, column=0, sticky="w", padx=(0, 14), pady=4)
+        ).pack(anchor="w", pady=(2, 10))
+
         mode_display = {"auto": "自动", "light": "白昼", "dark": "夜间"}
         self.theme_mode_display = ctk.StringVar(value=mode_display.get(self.theme_mode, "自动"))
+        row = self._settings_row(inner, "主题模式")
         self.theme_mode_selector = ctk.CTkSegmentedButton(
-            inner, values=["自动", "白昼", "夜间"], variable=self.theme_mode_display,
+            row, values=["自动", "白昼", "夜间"], variable=self.theme_mode_display,
             height=32, font=self.fonts.font(10, "bold", cjk=True),
             command=self._on_theme_mode_change,
             fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
             selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
             unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
-        self.theme_mode_selector.grid(row=2, column=1, sticky="w", pady=4)
+        self.theme_mode_selector.pack(side="right")
 
-        ctk.CTkLabel(
-            inner, text="白昼配色", anchor="w", height=20,
-            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
-        ).grid(row=3, column=0, sticky="w", padx=(0, 14), pady=4)
         palette_display = {"ink": "水墨", "frost": "霜银", "celadon": "青瓷"}
         self.light_palette_display = ctk.StringVar(value=palette_display.get(self.light_palette, "水墨"))
+        row = self._settings_row(inner, "白昼配色")
         self.light_palette_selector = ctk.CTkSegmentedButton(
-            inner, values=["水墨", "霜银", "青瓷"], variable=self.light_palette_display,
+            row, values=["水墨", "霜银", "青瓷"], variable=self.light_palette_display,
             height=32, font=self.fonts.font(10, "bold", cjk=True),
             command=self._on_light_palette_change,
             fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
             selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
             unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
-        self.light_palette_selector.grid(row=3, column=1, sticky="w", pady=4)
+        self.light_palette_selector.pack(side="right")
         ctk.CTkLabel(
-            inner, text="夜间使用冷色深蓝纸面与冰蓝信号色；修改后界面会重新载入。",
+            inner, text="夜间使用冷色深蓝纸面与冰蓝信号色；切换后界面会就地重新载入。",
             anchor="w", height=18, font=self.fonts.font(9, cjk=True), text_color=Palette.MUTED_LIGHT,
-        ).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        ).pack(anchor="w", pady=(6, 0))
 
-        # Generation defaults
+        # --- generation defaults ---------------------------------------
         card = TechCard(scroll, self.fonts, padding=18)
-        card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        card.grid(row=1, column=1, sticky="ew", pady=(0, 12))
         inner = card.inner
         ctk.CTkLabel(
             inner, text="生成默认值", anchor="w", height=24,
             font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
-        ).grid(row=0, column=0, sticky="w")
+        ).pack(anchor="w")
         ctk.CTkLabel(
             inner, text="这些选项不常改；工作台只保留本次生成需要的开关。",
             anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(2, 12))
-        inner.grid_columnconfigure(1, weight=1)
+        ).pack(anchor="w", pady=(2, 10))
 
-        ctk.CTkLabel(
-            inner, text="线程", anchor="w", height=20,
-            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
-        ).grid(row=2, column=0, sticky="w", padx=(0, 14), pady=4)
+        row = self._settings_row(inner, "线程")
         self.settings_thread_selector = ctk.CTkSegmentedButton(
-            inner, values=["2", "4", "6", "8"], variable=self.thread_count_var,
+            row, values=["2", "4", "6", "8"], variable=self.thread_count_var,
             height=32, font=self.fonts.font(10, "bold", mono=True),
             command=lambda _value: self._save_settings(),
             fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
             selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
             unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
-        self.settings_thread_selector.grid(row=2, column=1, sticky="w", pady=4)
+        self.settings_thread_selector.pack(side="right")
 
-        switches = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
-        switches.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        row = self._settings_row(inner, "lrtactical")
         ctk.CTkSwitch(
-            switches, text="lrtactical 适配", variable=self.lrtactical_var,
-            command=self._save_settings, font=self.fonts.font(10, cjk=True),
+            row, text="", variable=self.lrtactical_var,
+            command=self._save_settings,
             progress_color=Palette.INK, fg_color=Palette.HAIRLINE_STRONG,
-            button_color=Palette.SURFACE, text_color=Palette.INK_SOFT,
-            width=140, height=24, switch_width=34, switch_height=18,
+            button_color=Palette.SURFACE,
+            width=34, height=24, switch_width=34, switch_height=18,
             border_width=1, border_color=Palette.HAIRLINE_STRONG,
-        ).pack(side="left", padx=(0, 18))
-        ctk.CTkSwitch(
-            switches, text="完成后打开主表", variable=self.open_files_var,
-            command=self._save_settings, font=self.fonts.font(10, cjk=True),
-            progress_color=Palette.INK, fg_color=Palette.HAIRLINE_STRONG,
-            button_color=Palette.SURFACE, text_color=Palette.INK_SOFT,
-            width=170, height=24, switch_width=34, switch_height=18,
-            border_width=1, border_color=Palette.HAIRLINE_STRONG,
-        ).pack(side="left")
-
+        ).pack(side="right")
         ctk.CTkLabel(
-            inner, text="黑名单", anchor="w", height=20,
-            font=self.fonts.font(10, "bold", cjk=True), text_color=Palette.INK_SOFT,
-        ).grid(row=4, column=0, sticky="w", padx=(0, 14), pady=(12, 4))
-        black = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
-        black.grid(row=4, column=1, sticky="ew", pady=(12, 4))
-        black.grid_columnconfigure(0, weight=1)
+            row, text="提取近战武器与投掷物", anchor="e", height=18,
+            font=self.fonts.font(9, cjk=True), text_color=Palette.MUTED,
+        ).pack(side="right", padx=(0, 10))
+
+        row = self._settings_row(inner, "完成后打开主表")
+        ctk.CTkSwitch(
+            row, text="", variable=self.open_files_var,
+            command=self._save_settings,
+            progress_color=Palette.INK, fg_color=Palette.HAIRLINE_STRONG,
+            button_color=Palette.SURFACE,
+            width=34, height=24, switch_width=34, switch_height=18,
+            border_width=1, border_color=Palette.HAIRLINE_STRONG,
+        ).pack(side="right")
+        ctk.CTkLabel(
+            row, text="生成结束后自动打开 tacz_gun.json", anchor="e", height=18,
+            font=self.fonts.font(9, cjk=True), text_color=Palette.MUTED,
+        ).pack(side="right", padx=(0, 10))
+
+        row = self._settings_row(inner, "黑名单")
         self.settings_blacklist_entry = ctk.CTkEntry(
-            black, textvariable=self.blacklist_file_var, height=30,
+            row, textvariable=self.blacklist_file_var, height=30,
             font=self.fonts.font(9, mono=True), fg_color=Palette.SURFACE_ALT,
             border_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
         )
-        self.settings_blacklist_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        self.settings_blacklist_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
         ctk.CTkButton(
-            black, text="浏览", width=54, height=30, font=self.fonts.font(9, cjk=True),
+            row, text="浏览", width=54, height=30, font=self.fonts.font(9, cjk=True),
             command=self._browse_settings_blacklist, **flat_button_kwargs("secondary"),
-        ).grid(row=0, column=1, padx=(0, 4))
+        ).pack(side="left", padx=(0, 4))
         ctk.CTkButton(
-            black, text="重置", width=54, height=30, font=self.fonts.font(9, cjk=True),
+            row, text="重置", width=54, height=30, font=self.fonts.font(9, cjk=True),
             command=self._reset_settings_blacklist, **flat_button_kwargs("ghost"),
-        ).grid(row=0, column=2)
+        ).pack(side="left")
 
-        # Workspace / about
+        # --- workspace / about -----------------------------------------
         card = TechCard(scroll, self.fonts, padding=18)
-        card.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        card.grid(row=2, column=1, sticky="ew", pady=(0, 12))
         inner = card.inner
         ctk.CTkLabel(
             inner, text="工作区与关于", anchor="w", height=24,
             font=self.fonts.font(17, "bold", cjk=True), text_color=Palette.INK,
-        ).grid(row=0, column=0, sticky="w")
+        ).pack(anchor="w")
         ctk.CTkLabel(
-            inner, text=f"Pulses Loom v{self.app_version}  ·  Pulses0 Studio  ·  本地运行",
+            inner, text=f"Pulses Loom v{self.app_version}  ·  Pulses0 Studio  ·  本地运行，不上传任何数据",
             anchor="w", height=18, font=self.fonts.font(10, cjk=True), text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(2, 8))
+        ).pack(anchor="w", pady=(2, 6))
         ctk.CTkLabel(
             inner, text=f"运行目录  {self.runtime_path}", anchor="w", height=18,
             font=self.fonts.font(9, mono=True), text_color=Palette.MUTED_LIGHT,
-        ).grid(row=2, column=0, sticky="w")
+        ).pack(anchor="w")
         ctk.CTkButton(
             inner, text="打开工作区目录", width=148, height=34,
             font=self.fonts.font(10, "bold", cjk=True), command=self._open_workspace,
             **flat_button_kwargs("secondary"),
-        ).grid(row=3, column=0, sticky="w", pady=(10, 0))
+        ).pack(anchor="w", pady=(10, 0))
 
         self.settings_status = self._label(
             self.settings_page, "", 9, mono=False, cjk=True, color=Palette.MUTED,
         )
-        self.settings_status.grid(row=2, column=0, sticky="w", padx=28, pady=(0, 12))
+        self.settings_status.grid(row=2, column=0, sticky="w", padx=28, pady=(0, 10))
 
     def _on_theme_mode_change(self, display: str):
         self.theme_mode = {"自动": "auto", "白昼": "light", "夜间": "dark"}.get(display, "auto")
@@ -1967,9 +1977,9 @@ class ModernLootTableGUI:
             self._settings_open = False
             self._logo_images = {}
             logo_resource = (
-                "pulses-loom-symbol-48-light.png"
+                "pulses-loom-mark-h56-light.png"
                 if palette_name == "midnight"
-                else "pulses-loom-symbol-48.png"
+                else "pulses-loom-mark-h56.png"
             )
             logo_path = _asset_path(self.core, logo_resource)
             if logo_path:
