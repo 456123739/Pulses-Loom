@@ -156,7 +156,13 @@ class ModernLootTableGUI:
         self.open_files_var = ctk.BooleanVar(value=bool(self.settings.get("open_files", False)))
 
         self.blacklist_file_path = os.path.join(self.source_dir, "blacklist.txt")
+        stored_blacklist = str(self.settings.get("blacklist_path") or "")
+        if stored_blacklist and os.path.isfile(stored_blacklist):
+            self.blacklist_file_path = stored_blacklist
         self.blacklist_file_var = ctk.StringVar(value=self.blacklist_file_path)
+        # Typing a path in Settings must take effect for the next run, not only
+        # update the visual variable.
+        self.blacklist_file_var.trace_add("write", self._on_blacklist_var_changed)
 
         self.gun_loot_table_path = None
         self.melee_loot_table_path = None
@@ -211,14 +217,19 @@ class ModernLootTableGUI:
         """Restore the workbench after a theme-driven window rebuild."""
         try:
             workspace_root = state.get("workspace_root")
-            if workspace_root and os.path.isdir(workspace_root):
-                self.workspace_root = workspace_root
-                self.source_dir = state.get("source_dir") or os.path.join(workspace_root, "tacz")
-                self.backend.source_dir = self.source_dir
+            source_dir = state.get("source_dir")
+            if source_dir and os.path.isdir(source_dir):
+                self.workspace_root = workspace_root or os.path.dirname(source_dir)
+                self.source_dir = source_dir
+                self.backend.source_dir = source_dir
                 self.backend.saves_root = self.core.get_saves_directory()
-                self.backend.blacklist_path = state.get("blacklist_path") or self.backend.blacklist_path
-                self.blacklist_file_path = self.backend.blacklist_path
-                self.blacklist_file_var.set(self.blacklist_file_path)
+                blacklist = state.get("blacklist_path") or os.path.join(source_dir, "blacklist.txt")
+                self.backend.blacklist_path = blacklist
+                self.blacklist_file_path = blacklist
+                self.blacklist_file_var.set(blacklist)
+                if state.get("nrg_mode"):
+                    self.nrg_var.set(True)
+                    self.nrg_mode = True
                 self.load_saves_list()
                 save = state.get("save")
                 datapack = state.get("datapack")
@@ -1473,7 +1484,14 @@ class ModernLootTableGUI:
                 self.log_queue.put((f"  ◇ {os.path.basename(path)}", "SUPPLEMENT", ["supplement"]))
 
     def start_log_updater(self):
+        # Theme rebuilds recreate the widgets; keep exactly one poller alive so
+        # log lines are not processed twice.
+        self._log_poll_token = getattr(self, "_log_poll_token", 0) + 1
+        token = self._log_poll_token
+
         def poll():
+            if token != getattr(self, "_log_poll_token", 0):
+                return
             try:
                 for _ in range(80):
                     try:
@@ -1825,7 +1843,24 @@ class ModernLootTableGUI:
                 "threads": self.thread_count_var.get(),
                 "lrtactical": bool(self.lrtactical_var.get()),
                 "open_files": bool(self.open_files_var.get()),
+                "blacklist_path": self.blacklist_file_path,
             })
+            save_settings(self.core, self.settings)
+
+    def _on_blacklist_var_changed(self, *_args):
+        try:
+            value = self.blacklist_file_var.get().strip()
+        except Exception:
+            return
+        if not value or value == self.blacklist_file_path:
+            return
+        self.blacklist_file_path = value
+        try:
+            self.backend.blacklist_path = value
+        except Exception:
+            pass
+        if hasattr(self, "settings"):
+            self.settings["blacklist_path"] = value
             save_settings(self.core, self.settings)
 
     def _browse_settings_blacklist(self):
@@ -1843,6 +1878,45 @@ class ModernLootTableGUI:
         except Exception as exc:
             self.notify(str(exc), "ERROR")
 
+    def _console_snapshot(self, limit: int = 400) -> list[str]:
+        """Copy current console text so a rebuild does not erase history."""
+        try:
+            content = self.log_text.get("1.0", "end-1c")
+        except Exception:
+            return []
+        lines = [line for line in content.splitlines() if line.strip()]
+        return lines[-limit:]
+
+    def _restore_progress_view(self, state: dict) -> None:
+        """Re-render the last result/step after a theme rebuild."""
+        try:
+            guns, attachments, melee = state.get("metrics", (0, 0, 0))
+            done, total = state.get("packages", (0, 0))
+            if state.get("completed"):
+                self._set_step(3)
+                self._set_stage("COMPLETE / OUTPUT READY")
+                self._set_progress(total, total)
+                self.status_label.configure(text="生成完成")
+                self.current_label.configure(text="当前 · 输出已就绪")
+                self._set_header_state("READY / LOCAL", Palette.SUCCESS)
+                self.open_output_button.grid()
+                self.start_button.configure(
+                    text="再次生成", fg_color=Palette.SURFACE,
+                    text_color=Palette.INK, border_color=Palette.HAIRLINE_STRONG,
+                    border_width=1,
+                )
+            else:
+                self._set_step(0)
+            self._set_metrics(guns, attachments, melee)
+            if total:
+                self._set_progress(done, total)
+            for line in state.get("activity", [])[-6:]:
+                self._write_activity(line)
+            for line in state.get("log_lines", []):
+                self._append_text(self.log_text, line)
+        except Exception:
+            pass
+
     def _restart_with_theme(self, palette_name: str):
         """Rebuild the widget tree in place when the theme changes.
 
@@ -1856,6 +1930,26 @@ class ModernLootTableGUI:
             self.notify("生成任务进行中，完成后再切换主题", "WARNING")
             return
         reopen_settings = self._settings_open
+        # Capture the full workbench state before the widget tree is replaced;
+        # without this a theme change would silently fall back to the default
+        # runtime workspace and could scan the wrong tacz directory.
+        state = {
+            "workspace_root": self.workspace_root,
+            "source_dir": self.source_dir,
+            "blacklist_path": self.blacklist_file_path,
+            "save": self.current_save.get(),
+            "datapack": self.current_datapack.get(),
+            "nrg_mode": bool(getattr(self, "nrg_mode", False)),
+            "metrics": (
+                len(getattr(self, "all_gun_results", [])),
+                len(getattr(self, "all_attachment_items", [])),
+                len(getattr(self, "all_melee_items", [])),
+            ),
+            "packages": (getattr(self, "total_processed", 0), getattr(self, "total_packages", 0)),
+            "completed": bool(getattr(self, "gun_loot_table_path", None)),
+            "activity": list(getattr(self, "_preview_lines", [])),
+            "log_lines": self._console_snapshot(),
+        }
         self.settings["theme_mode"] = self.theme_mode
         self.settings["light_palette"] = self.light_palette
         save_settings(self.core, self.settings)
@@ -1885,9 +1979,10 @@ class ModernLootTableGUI:
                     self._logo_images["header"] = None
             self._build_ui()
             self._install_compat_aliases()
-            self.load_saves_list()
-            self._set_step(0)
-            self._set_metrics(0, 0, 0)
+            self._bind_shortcuts()
+            self.start_log_updater()
+            self._restore_state(state)
+            self._restore_progress_view(state)
             self.root.update_idletasks()
             if reopen_settings:
                 self.root.after(120, self.show_settings)
@@ -1901,6 +1996,7 @@ class ModernLootTableGUI:
                 target = resolve_theme(self.settings, env_theme)
                 if target != self.theme_name:
                     self._restart_with_theme(target)
+                    self.root.after(5000, self._poll_auto_theme)
                     return
         except Exception:
             pass

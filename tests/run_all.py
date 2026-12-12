@@ -74,6 +74,7 @@ def main() -> int:
         results.append(("verify_all", run("full regression + GUI", [PY, "tests/verify_all.py"], env=env)))
         results.append(("e2e_dup", run("duplicate GUI E2E", [PY, "tests/e2e_dup_gui.py"], env=env)))
         results.append(("modern_start", run("modern GUI start", [PY, "tests/modern_ui_smoke.py"], env=env)))
+        results.append(("theme_state", run("theme state regression", [PY, "tests/theme_state_smoke.py"], env=env)))
     else:
         print("\n=== GUI tests ===")
         print("[SKIP] no DISPLAY / Xvfb; GUI checks not run")

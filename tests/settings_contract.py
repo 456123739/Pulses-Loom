@@ -28,11 +28,13 @@ def main() -> int:
         store.save_settings(Core(), {
             "theme_mode": "dark", "light_palette": "frost",
             "threads": "8", "lrtactical": False, "open_files": True,
+            "blacklist_path": "/tmp/blacklist.txt",
         })
         loaded = store.load_settings(Core())
         assert loaded["theme_mode"] == "dark", loaded
         assert loaded["light_palette"] == "frost", loaded
         assert loaded["threads"] == "8", loaded
+        assert loaded["blacklist_path"] == "/tmp/blacklist.txt", loaded
         assert store.resolve_theme({"theme_mode": "dark"}) == "midnight"
         assert store.resolve_theme({"theme_mode": "light", "light_palette": "frost"}) == "frost"
         apply_theme("midnight")

@@ -23,6 +23,7 @@ DEFAULTS: dict[str, Any] = {
     "threads": "4",
     "lrtactical": True,
     "open_files": False,
+    "blacklist_path": "",
 }
 LIGHT_PALETTES = ("ink", "frost", "celadon")
 THEME_MODES = ("auto", "light", "dark")
@@ -53,6 +54,8 @@ def load_settings(core) -> dict[str, Any]:
         result["threads"] = "4"
     result["lrtactical"] = bool(result.get("lrtactical", True))
     result["open_files"] = bool(result.get("open_files", False))
+    if not isinstance(result.get("blacklist_path"), str):
+        result["blacklist_path"] = ""
     return result
 
 

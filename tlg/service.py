@@ -324,7 +324,11 @@ class LootService:
 
         if include_main and data.get("gun_results"):
             table = self.core.generate_combined_loot_table(data["gun_results"])
-            path, _ = self.core.save_loot_table(table, paths["gun_main"], "tacz_gun.json")
+            path, write_message = self.core.save_loot_table(
+                table, paths["gun_main"], "tacz_gun.json"
+            )
+            if not path:
+                raise ServiceError(write_message, "output_write_failed", 500)
             written["gun_main"] = path
         if include_types:
             type_files, _ = self.core.generate_type_loot_tables(
@@ -337,9 +341,11 @@ class LootService:
             )
             written["attachments"] = sorted(attachment_files)
         if include_melee and data.get("melee_items"):
-            path, _ = self.core.generate_melee_loot_table(
+            path, write_message = self.core.generate_melee_loot_table(
                 data.get("melee_items", []), paths["melee"]
             )
+            if not path:
+                raise ServiceError(write_message, "output_write_failed", 500)
             written["melee"] = path
 
         by_type: dict[str, int] = {}

@@ -120,6 +120,14 @@ def drag(x1, y1, x2, y2, steps=18):
     time.sleep(0.2)
 
 
+def count_outputs(workdir: Path) -> int:
+    """Count loot-table JSON files produced by the real GUI run."""
+    base = workdir / "saves" / "Summit" / "datapacks" / "nrg_maincontrol"
+    if not base.is_dir():
+        return 0
+    return len([path for path in base.rglob("*.json") if path.name != "pack.mcmeta"])
+
+
 def screen_size():
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
@@ -263,14 +271,40 @@ def main() -> int:
                 sheet.paste(thumb, ((i % 3) * 320, (i // 3) * 200))
             sheet.save(out / "contact-sheet.png")
 
+        # The GUI must have really generated the loot tables, not just
+        # repainted the window. Wait for the fixture's 15 JSON outputs.
+        expected = 15
+        deadline = time.monotonic() + 30
+        outputs = 0
+        while time.monotonic() < deadline:
+            outputs = count_outputs(workdir)
+            if outputs >= expected:
+                break
+            time.sleep(0.4)
+        report["outputs"] = outputs
+        report["expected_outputs"] = expected
+        report["process_alive"] = proc.poll() is None
+        grab(window_rect(hwnd)).save(out / "08-outputs.png")
+
         # High-frequency capture must not be a single static frame.
         run_sigs = report["frames"]["run"]["signatures"]
         unique = len({tuple(item[0]) for item in run_sigs})
         report["run_unique_frames"] = unique
-        report["status"] = "passed" if unique >= 2 and report["drag"]["moved"] else "failed"
+        passed = (
+            unique >= 2
+            and report["drag"]["moved"]
+            and outputs >= expected
+            and report["process_alive"]
+        )
+        report["status"] = "passed" if passed else "failed"
         report["finished_at"] = datetime.now().isoformat()
         (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(json.dumps({"status": report["status"], "unique": unique, "drag": report["drag"]}, ensure_ascii=False))
+        print(json.dumps({
+            "status": report["status"],
+            "unique": unique,
+            "drag": report["drag"],
+            "outputs": outputs,
+        }, ensure_ascii=False))
         return 0 if report["status"] == "passed" else 1
     except Exception as exc:
         report["status"] = "error"

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tlg.service import LootService  # noqa: E402
+from tlg.service import LootService, ServiceError  # noqa: E402
 
 
 def prepare(tmp: Path) -> tuple[Path, Path]:
@@ -57,6 +57,18 @@ def main() -> int:
         assert os.path.isfile(report.files["gun_main"]), report
         files = list((saves / "Summit" / "datapacks" / "nrg_maincontrol").rglob("*.json"))
         assert len(files) == 15, len(files)
+        # A failed write must surface as an error, not a "succeeded" report.
+        original_save = service.core.save_loot_table
+        service.core.save_loot_table = lambda *a, **k: (None, "模拟写入失败")
+        try:
+            service.generate("Summit", "nrg_maincontrol", threads=2, lrtactical=False)
+        except ServiceError as exc:
+            assert exc.code == "output_write_failed", exc.code
+        else:
+            raise AssertionError("write failure was reported as success")
+        finally:
+            service.core.save_loot_table = original_save
+
         print("service contract PASS:", workspace.pack_count, summary.guns, len(files))
         return 0
     finally:
