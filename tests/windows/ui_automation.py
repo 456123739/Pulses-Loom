@@ -120,6 +120,15 @@ def drag(x1, y1, x2, y2, steps=18):
     time.sleep(0.2)
 
 
+def wait_probe(workdir: Path, key: str, expected, timeout: float = 4.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if read_probe(workdir).get(key) is expected or read_probe(workdir).get(key) == expected:
+            return True
+        time.sleep(0.15)
+    return False
+
+
 def read_probe(workdir: Path) -> dict:
     """Read the UI's test-only geometry/state probe (may lag briefly)."""
     path = workdir / "ui_probe.json"
@@ -272,19 +281,27 @@ def main() -> int:
         workbench_xy = nav.get("工作台")
         settings_opened = False
         if settings_xy:
-            click_client(settings_xy[0], settings_xy[1])
+            for attempt in range(3):
+                click_client(settings_xy[0], settings_xy[1])
+                if wait_probe(workdir, "settings_open", True, 3.0):
+                    settings_opened = True
+                    break
             settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
             report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
             grab(window_rect(hwnd)).save(out / "06-settings.png")
-            settings_opened = bool(read_probe(workdir).get("settings_open"))
+            settings_opened = settings_opened and bool(read_probe(workdir).get("settings_open"))
         report["settings_opened"] = settings_opened
 
         back_to_workbench = False
         if workbench_xy:
-            click_client(workbench_xy[0], workbench_xy[1])
-            time.sleep(0.6)
+            for attempt in range(3):
+                click_client(workbench_xy[0], workbench_xy[1])
+                if wait_probe(workdir, "settings_open", False, 3.0):
+                    back_to_workbench = True
+                    break
+            time.sleep(0.4)
             grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
-            back_to_workbench = not bool(read_probe(workdir).get("settings_open"))
+            back_to_workbench = back_to_workbench and not bool(read_probe(workdir).get("settings_open"))
         report["back_to_workbench"] = back_to_workbench
 
         # Build one contact sheet so reviewers do not have to open every frame.
