@@ -1593,12 +1593,16 @@ class ModernLootTableGUI:
             return
         try:
             self.root.update_idletasks()
+            # Publish fractions of the client area: Tk and the Win32 harness can
+            # use different DPI units, but a ratio is unit-independent.
+            root_x, root_y = self.root.winfo_rootx(), self.root.winfo_rooty()
+            root_w = max(1, self.root.winfo_width())
+            root_h = max(1, self.root.winfo_height())
             nav = {}
             for label, button in getattr(self, "nav_buttons", {}).items():
-                nav[label] = [
-                    button.winfo_rootx() + button.winfo_width() // 2,
-                    button.winfo_rooty() + button.winfo_height() // 2,
-                ]
+                cx = button.winfo_rootx() - root_x + button.winfo_width() // 2
+                cy = button.winfo_rooty() - root_y + button.winfo_height() // 2
+                nav[label] = [round(cx / root_w, 4), round(cy / root_h, 4)]
             payload = {
                 "nav": nav,
                 "settings_open": bool(getattr(self, "_settings_open", False)),

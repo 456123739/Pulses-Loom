@@ -272,11 +272,7 @@ def main() -> int:
         workbench_xy = nav.get("工作台")
         settings_opened = False
         if settings_xy:
-            move_mouse(*settings_xy)
-            time.sleep(0.15)
-            mouse_down()
-            time.sleep(0.06)
-            mouse_up()
+            click_client(settings_xy[0], settings_xy[1])
             settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
             report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
             grab(window_rect(hwnd)).save(out / "06-settings.png")
@@ -285,11 +281,7 @@ def main() -> int:
 
         back_to_workbench = False
         if workbench_xy:
-            move_mouse(*workbench_xy)
-            time.sleep(0.15)
-            mouse_down()
-            time.sleep(0.06)
-            mouse_up()
+            click_client(workbench_xy[0], workbench_xy[1])
             time.sleep(0.6)
             grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
             back_to_workbench = not bool(read_probe(workdir).get("settings_open"))
