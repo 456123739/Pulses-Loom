@@ -40,3 +40,6 @@ pulses_loom_settings.json
 # Local Windows UI evidence
 # (downloaded artifacts; keep outside Git history)
 audit/windows-ui-*/
+
+# Test-only UI probe written by the Windows harness
+ui_probe.json

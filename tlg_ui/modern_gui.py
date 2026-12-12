@@ -6,6 +6,7 @@ remains in the monolith as a fallback until the v7 refactor is complete.
 """
 from __future__ import annotations
 
+import json
 import os
 import queue
 import re
@@ -70,7 +71,7 @@ class ModernLootTableGUI:
     def __init__(self, core, initial_state: dict | None = None):
         self.core = core
         self.app_name = getattr(core, "APP_NAME", "Pulses Loom")
-        self.app_version = getattr(core, "APP_VERSION", "1.2.2")
+        self.app_version = getattr(core, "APP_VERSION", "1.2.3")
         self.app_author = getattr(core, "APP_AUTHOR", "Pulses0 Studio")
         self.settings = load_settings(core)
         env_theme = os.environ.get("PULSES_LOOM_THEME", os.environ.get("TLG_THEME"))
@@ -212,6 +213,7 @@ class ModernLootTableGUI:
         self.log("未上传任何数据；所有处理都在本机完成。", "INFO")
         if initial_state:
             self._restore_state(initial_state)
+        self.root.after(400, self._publish_ui_probe)
 
     def _restore_state(self, state: dict) -> None:
         """Restore the workbench after a theme-driven window rebuild."""
@@ -1580,6 +1582,42 @@ class ModernLootTableGUI:
         except Exception:
             return 1200
 
+    def _publish_ui_probe(self):
+        """Write widget rects/state for the Windows automation harness.
+
+        Only active when ``PULSES_LOOM_UI_TEST=1``; production runs never write
+        this file. It lets the test click real pixels and still assert the
+        resulting UI state deterministically.
+        """
+        if os.environ.get("PULSES_LOOM_UI_TEST") != "1":
+            return
+        try:
+            self.root.update_idletasks()
+            nav = {}
+            for label, button in getattr(self, "nav_buttons", {}).items():
+                nav[label] = [
+                    button.winfo_rootx() + button.winfo_width() // 2,
+                    button.winfo_rooty() + button.winfo_height() // 2,
+                ]
+            payload = {
+                "nav": nav,
+                "settings_open": bool(getattr(self, "_settings_open", False)),
+                "theme": self.theme_name,
+                "status": self.status_label.cget("text") if hasattr(self, "status_label") else "",
+                "processing": bool(getattr(self, "is_processing", False)),
+                "window": [
+                    self.root.winfo_rootx(),
+                    self.root.winfo_rooty(),
+                    self.root.winfo_width(),
+                    self.root.winfo_height(),
+                ],
+            }
+            path = os.path.join(self.runtime_path, "ui_probe.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, ensure_ascii=False)
+        except Exception:
+            pass
+
     def _set_nav_active(self, active: str):
         for label, button in getattr(self, "nav_buttons", {}).items():
             try:
@@ -1608,6 +1646,7 @@ class ModernLootTableGUI:
         self.settings_page.place(x=width, y=0, relwidth=1, relheight=1)
         self.settings_page.lift()
         self._animate_page(0)
+        self._publish_ui_probe()
 
     def show_workbench(self):
         self._set_nav_active("工作台")
@@ -1615,6 +1654,7 @@ class ModernLootTableGUI:
             return
         self._settings_open = False
         self._animate_page(self._page_width(), close=True)
+        self._publish_ui_probe()
 
     def _animate_page(self, target_x: int, close: bool = False):
         self._page_anim_token += 1

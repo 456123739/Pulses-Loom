@@ -1,12 +1,17 @@
 # Pulses Loom · TaCZ 战利品表工作台
 
 > 由 **Pulses0 Studio** 出品  
-> 版本：**v1.2.2**（由 NTLG Public v6.0.6 升级并更名；v1.2.1 / v1.2.0 / v1.1.0 / v1.0.0 为历史稳定版）  
-> 发布页：[GitHub Releases · v1.2.2](https://github.com/456123739/Pulses-Loom/releases/tag/v1.2.2)
+> 版本：**v1.2.3**（由 NTLG Public v6.0.6 升级并更名；v1.2.2 / v1.2.1 / v1.2.0 / v1.1.0 / v1.0.0 为历史稳定版）  
+> 发布页：[GitHub Releases · v1.2.3](https://github.com/456123739/Pulses-Loom/releases/tag/v1.2.3)
 
 Pulses Loom 把 TaCZ（永恒枪械工坊：零）枪包扫描成**可直接被 Minecraft 1.20.1 加载**的战利品表数据包：枪械主表、按枪种附表、配件副表与近战武器表。
 
 界面已从 Tkinter 迁移到 **CustomTkinter 6.0.0**，保留 v6 的扫描、分类、黑名单、重复检测和输出格式；所有处理仍然在本机完成。
+
+## v1.2.3 更新
+
+- 新增测试专用 UI 探针（`PULSES_LOOM_UI_TEST=1` 时写出 `ui_probe.json`），Windows 自动化改为按真实控件坐标点击并断言页面状态。
+- Windows 证据现在会校验设置页确实打开、能返回工作台，以及生成产物 15 个。
 
 ## v1.2.2 更新
 

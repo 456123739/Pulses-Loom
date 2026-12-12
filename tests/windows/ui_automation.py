@@ -120,6 +120,17 @@ def drag(x1, y1, x2, y2, steps=18):
     time.sleep(0.2)
 
 
+def read_probe(workdir: Path) -> dict:
+    """Read the UI's test-only geometry/state probe (may lag briefly)."""
+    path = workdir / "ui_probe.json"
+    for _ in range(50):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            time.sleep(0.1)
+    return {}
+
+
 def count_outputs(workdir: Path) -> int:
     """Count loot-table JSON files produced by the real GUI run."""
     base = workdir / "saves" / "Summit" / "datapacks" / "nrg_maincontrol"
@@ -252,15 +263,37 @@ def main() -> int:
         time.sleep(0.5)
         grab(window_rect(hwnd)).save(out / "05-final.png")
 
-        # Settings page and sidebar page transition, tested after the generation
-        # has completed. Clicking the persistent rail must return to the workbench.
-        click_client(0.035, 0.32)
-        settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
-        report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
-        grab(window_rect(hwnd)).save(out / "06-settings.png")
-        click_client(0.035, 0.16)
-        time.sleep(0.5)
-        grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
+        # Settings page: click the rail button using the geometry the app
+        # publishes, then assert the page really opened (a coordinate guess was
+        # silently missing before).
+        probe = read_probe(workdir)
+        nav = probe.get("nav", {})
+        settings_xy = nav.get("设置")
+        workbench_xy = nav.get("工作台")
+        settings_opened = False
+        if settings_xy:
+            move_mouse(*settings_xy)
+            time.sleep(0.15)
+            mouse_down()
+            time.sleep(0.06)
+            mouse_up()
+            settings_frames, settings_sigs = capture_sequence(out / "frames", "07-settings", 1.2, 0.07)
+            report["frames"]["settings"] = {"count": len(settings_frames), "signatures": settings_sigs}
+            grab(window_rect(hwnd)).save(out / "06-settings.png")
+            settings_opened = bool(read_probe(workdir).get("settings_open"))
+        report["settings_opened"] = settings_opened
+
+        back_to_workbench = False
+        if workbench_xy:
+            move_mouse(*workbench_xy)
+            time.sleep(0.15)
+            mouse_down()
+            time.sleep(0.06)
+            mouse_up()
+            time.sleep(0.6)
+            grab(window_rect(hwnd)).save(out / "07-back-workbench.png")
+            back_to_workbench = not bool(read_probe(workdir).get("settings_open"))
+        report["back_to_workbench"] = back_to_workbench
 
         # Build one contact sheet so reviewers do not have to open every frame.
         selected = [Path(path) for path in frames[::max(1, len(frames) // 12)]][:12]
@@ -295,6 +328,8 @@ def main() -> int:
             and report["drag"]["moved"]
             and outputs >= expected
             and report["process_alive"]
+            and report["settings_opened"]
+            and report["back_to_workbench"]
         )
         report["status"] = "passed" if passed else "failed"
         report["finished_at"] = datetime.now().isoformat()
@@ -304,6 +339,8 @@ def main() -> int:
             "unique": unique,
             "drag": report["drag"],
             "outputs": outputs,
+            "settings_opened": report.get("settings_opened"),
+            "back_to_workbench": report.get("back_to_workbench"),
         }, ensure_ascii=False))
         return 0 if report["status"] == "passed" else 1
     except Exception as exc:
