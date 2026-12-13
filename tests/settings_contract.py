@@ -42,7 +42,7 @@ def main() -> int:
         assert Palette.BG == "#141514", Palette.BG
         assert Palette.SURFACE == "#1D1E1C", Palette.SURFACE
         apply_theme("ink")
-        assert Palette.BG == "#F7F7F5", Palette.BG
+        assert Palette.BG == "#F4F4F1", Palette.BG
         assert Palette.SURFACE == "#FFFFFF", Palette.SURFACE
         print("settings contract PASS")
         return 0

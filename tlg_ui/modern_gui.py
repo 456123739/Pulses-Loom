@@ -359,7 +359,7 @@ class ModernLootTableGUI:
                 self.drafts_button = btn
             else:
                 self.nav_buttons[key] = btn
-        self.header_dot = self._label(row, "●", 13, color="#3ea478")
+        self.header_dot = self._label(row, "●", 13, color=Palette.SUCCESS)
         self.header_dot.grid(row=0, column=5, padx=(0, 6))
         self._label(row, "本地模式", color=Palette.INK_SOFT).grid(row=0, column=6)
         ctk.CTkFrame(row, width=1, height=20, fg_color=Palette.HAIRLINE).grid(row=0, column=7, padx=16)
@@ -553,7 +553,7 @@ class ModernLootTableGUI:
 
         self.log_text = self._console_text()
         self.log_text.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        self.log_text.tag_config("ERROR", foreground="#9E3B32")
+        self.log_text.tag_config("ERROR", foreground=Palette.DANGER)
         self.log_text.tag_config("WARNING", foreground=Palette.WARNING)
         self.log_text.tag_config("SUCCESS", foreground=Palette.SUCCESS)
         self.log_text.tag_config("INFO", foreground=Palette.CONSOLE_TEXT)

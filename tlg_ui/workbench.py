@@ -207,7 +207,7 @@ class StatusPanel(tk.Canvas):
         # The mask and the thin outline share the same rounded edge.
         self.delete("corner")
         r = px(16)
-        edge = "#30374b" if self.art.dark else Palette.HAIRLINE
+        edge = Palette.SCENE_EDGE
         self.create_line(0, r, 0, height-r, fill=edge, tags="corner")
         self.create_line(width-1, r, width-1, height-r, fill=edge, tags="corner")
         previous = width // 2

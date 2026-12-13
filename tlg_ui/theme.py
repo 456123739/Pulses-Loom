@@ -21,7 +21,7 @@ import tkinter.font as tkfont
 
 class Palette:
     # Canvas / surfaces
-    BG = "#F7F7F5"
+    BG = "#F4F4F1"
     SURFACE = "#FFFFFF"
     SURFACE_ALT = "#F2F2EF"
     SURFACE_SUNKEN = "#E8E8E3"
@@ -33,7 +33,7 @@ class Palette:
     INK_HOVER = "#34362F"
     INK_SOFT = "#444441"
     MUTED = "#6D6D68"
-    MUTED_LIGHT = "#8A8C86"
+    MUTED_LIGHT = "#72726C"
 
     # Lines
     HAIRLINE = "#E5E5E1"
@@ -81,6 +81,7 @@ class Palette:
     SCENE_MUTED = "#69615A"
     SCENE_TRACK = "#E8E2D9"
     SCENE_RULE = "#E6DFD5"
+    SCENE_EDGE = "#DCD4C9"
 
     # Switches / focus
     SWITCH_OFF = "#C9CAC5"
@@ -90,10 +91,10 @@ class Palette:
 PALETTES = {
     # Day paper: warm neutral, ink text, industrial orange accent.
     "ink": {
-        "BG": "#F7F7F5", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F2F2EF",
+        "BG": "#F4F4F1", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F2F2EF",
         "SURFACE_SUNKEN": "#E8E8E3", "SURFACE_SOFT": "#FBFAF7", "DIVIDER": "#E6E6E1",
         "INK": "#21211F", "INK_HOVER": "#34362F", "INK_SOFT": "#444441",
-        "MUTED": "#6D6D68", "MUTED_LIGHT": "#8A8C86",
+        "MUTED": "#6D6D68", "MUTED_LIGHT": "#72726C",
         "HAIRLINE": "#E5E5E1", "HAIRLINE_STRONG": "#DCDED9",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
         "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
@@ -107,15 +108,15 @@ PALETTES = {
         "SHADOW": "#D9D3C6", "SHADOW_1": "#D4CCBE", "SHADOW_2": "#DDD6C8",
         "SHADOW_3": "#E5DFD4", "SHADOW_INK": "#2E2A22", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#21211F", "SCENE_DETAIL": "#544E49", "SCENE_MUTED": "#69615A",
-        "SCENE_TRACK": "#E8E2D9", "SCENE_RULE": "#E6DFD5",
+        "SCENE_TRACK": "#E8E2D9", "SCENE_RULE": "#E6DFD5", "SCENE_EDGE": "#DCD4C9",
         "SWITCH_OFF": "#C9CAC5", "FOCUS": "#21211F",
     },
     # Cool mist: graphite and steel, same accent so the product stays one thing.
     "frost": {
-        "BG": "#F2F4F7", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F5F7FA",
+        "BG": "#F0F3F6", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F5F7FA",
         "SURFACE_SUNKEN": "#E7EBF1", "SURFACE_SOFT": "#FAFBFD", "DIVIDER": "#E3E8EE",
         "INK": "#171A1F", "INK_HOVER": "#2A2F36", "INK_SOFT": "#40464E",
-        "MUTED": "#626A74", "MUTED_LIGHT": "#8A929C",
+        "MUTED": "#626A74", "MUTED_LIGHT": "#6E7680",
         "HAIRLINE": "#DFE4EB", "HAIRLINE_STRONG": "#C5CCD6",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
         "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
@@ -129,15 +130,15 @@ PALETTES = {
         "SHADOW": "#D6DCE4", "SHADOW_1": "#CFD6DF", "SHADOW_2": "#D8DEE6",
         "SHADOW_3": "#E1E6EC", "SHADOW_INK": "#1E2A33", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#171A1F", "SCENE_DETAIL": "#49525C", "SCENE_MUTED": "#5F6974",
-        "SCENE_TRACK": "#E1E7EF", "SCENE_RULE": "#DFE5EE",
+        "SCENE_TRACK": "#E1E7EF", "SCENE_RULE": "#DFE5EE", "SCENE_EDGE": "#D5DCE6",
         "SWITCH_OFF": "#C2C9D3", "FOCUS": "#171A1F",
     },
     # Celadon glaze: pale green paper, deep green ink.
     "celadon": {
-        "BG": "#F1F4F0", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F4F7F3",
+        "BG": "#EFF3EE", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F4F7F3",
         "SURFACE_SUNKEN": "#E6ECE3", "SURFACE_SOFT": "#F9FBF8", "DIVIDER": "#E2E8DE",
         "INK": "#1B2420", "INK_HOVER": "#2F3A34", "INK_SOFT": "#414D47",
-        "MUTED": "#5F6B64", "MUTED_LIGHT": "#88948C",
+        "MUTED": "#5F6B64", "MUTED_LIGHT": "#6C786F",
         "HAIRLINE": "#DEE5DA", "HAIRLINE_STRONG": "#C4CEC1",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
         "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
@@ -151,7 +152,7 @@ PALETTES = {
         "SHADOW": "#D5DCD2", "SHADOW_1": "#CED6CB", "SHADOW_2": "#D7DED4",
         "SHADOW_3": "#E0E6DD", "SHADOW_INK": "#232E27", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#1B2420", "SCENE_DETAIL": "#46524B", "SCENE_MUTED": "#5D6961",
-        "SCENE_TRACK": "#DFE7DB", "SCENE_RULE": "#DDE5D9",
+        "SCENE_TRACK": "#DFE7DB", "SCENE_RULE": "#DDE5D9", "SCENE_EDGE": "#D3DCD0",
         "SWITCH_OFF": "#C1CBC0", "FOCUS": "#1B2420",
     },
     # Night: warm black page, paper-bright ink, the same orange lifted for contrast.
@@ -159,7 +160,7 @@ PALETTES = {
         "BG": "#141514", "SURFACE": "#1D1E1C", "SURFACE_ALT": "#232422",
         "SURFACE_SUNKEN": "#101110", "SURFACE_SOFT": "#191A18", "DIVIDER": "#2E2F2C",
         "INK": "#F2F0EA", "INK_HOVER": "#FFFFFF", "INK_SOFT": "#CFCCC4",
-        "MUTED": "#9A968C", "MUTED_LIGHT": "#76736B",
+        "MUTED": "#9A968C", "MUTED_LIGHT": "#8C897F",
         "HAIRLINE": "#2E2F2C", "HAIRLINE_STRONG": "#474540",
         "ACCENT": "#FF895B", "ACCENT_HOVER": "#FFA07A",
         "ACTION": "#D24713", "ACTION_HOVER": "#E85C24", "ACTIVE": "#FF895B",
@@ -173,7 +174,7 @@ PALETTES = {
         "SHADOW": "#0B0C0B", "SHADOW_1": "#0D0E0D", "SHADOW_2": "#111211",
         "SHADOW_3": "#161716", "SHADOW_INK": "#000000", "HIGHLIGHT": "#3A3833",
         "SCENE_INK": "#F7F9FF", "SCENE_DETAIL": "#D8DEEE", "SCENE_MUTED": "#BDC6DB",
-        "SCENE_TRACK": "#41495E", "SCENE_RULE": "#373E51",
+        "SCENE_TRACK": "#41495E", "SCENE_RULE": "#373E51", "SCENE_EDGE": "#30374B",
         "SWITCH_OFF": "#62635F", "FOCUS": "#F2F0EA",
     },
 }
