@@ -1392,9 +1392,9 @@ class ModernLootTableGUI:
 
     def _set_nav_active(self, active: str):
         for key, indicator in self.nav_lines.items():
-            indicator.configure(fg_color=Palette.ACCENT if key == active else Palette.SURFACE)
+            indicator.configure(fg_color=Palette.ACTION if key == active else Palette.SURFACE)
             button = self.drafts_button if key == "草稿箱" else self.nav_buttons[key]
-            button.configure(text_color=Palette.ACTIVE if key == active else Palette.MUTED)
+            button.configure(text_color=Palette.INK if key == active else Palette.MUTED)
         self.nav_buttons["工作台"].configure(image=self.art("grid-active" if active == "工作台" else "grid"))
         self.nav_buttons["设置"].configure(fg_color="transparent")
 
@@ -1467,17 +1467,17 @@ class ModernLootTableGUI:
 
         header = ctk.CTkFrame(self.settings_page, fg_color="transparent", corner_radius=0)
         self.settings_header = header
-        header.grid(row=0, column=0, sticky="ew", padx=(68, 22), pady=(22, 12))
+        header.grid(row=0, column=0, sticky="ew", padx=(68, 22), pady=(14, 8))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            header, text="设置", anchor="w", height=32,
+            header, text="设置", anchor="w", height=28,
             font=self.fonts.font(FS_DISPLAY, "bold", cjk=True), text_color=Palette.INK,
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
             header, text="外观、生成默认值与工作区。常用开关仍留在工作台。",
-            anchor="w", height=20, font=self.fonts.font(FS_BODY, cjk=True),
+            anchor="w", height=18, font=self.fonts.font(FS_BODY, cjk=True),
             text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
         ctk.CTkButton(
             header, text="返回工作台", width=118, height=34,
             font=self.fonts.font(FS_BODY, cjk=True), command=self.show_workbench,
@@ -1489,19 +1489,19 @@ class ModernLootTableGUI:
             scrollbar_button_color=Palette.HAIRLINE_STRONG,
             scrollbar_button_hover_color=Palette.MUTED,
         )
-        scroll.grid(row=1, column=0, sticky="nsew", padx=(36, 22), pady=(0, 12))
+        scroll.grid(row=1, column=0, sticky="nsew", padx=(36, 22), pady=(0, 8))
         scroll.grid_columnconfigure(0, weight=3, minsize=520)
         scroll.grid_columnconfigure(1, weight=2, minsize=360)
         self.settings_scroll = scroll
         self._settings_cards = []
 
         # --- appearance -------------------------------------------------
-        card = TechCard(scroll, self.fonts, padding=18)
+        card = TechCard(scroll, self.fonts, padding=14)
         card.grid(row=0, column=0, sticky="ew", pady=(0, 14))
         self._settings_cards.append(card)
         inner = card.inner
         SectionHeader(inner, self.fonts, "外观", caption="白昼与夜间共用同一套布局").grid(
-            row=0, column=0, sticky="ew", pady=(0, 10)
+            row=0, column=0, sticky="ew", pady=(0, 8)
         )
 
         mode_display = {"auto": "自动", "light": "白昼", "dark": "夜间"}
@@ -1521,12 +1521,12 @@ class ModernLootTableGUI:
         self.light_palette_selector.pack(side="left")
 
         # --- generation defaults ---------------------------------------
-        card = TechCard(scroll, self.fonts, padding=18)
+        card = TechCard(scroll, self.fonts, padding=14)
         card.grid(row=1, column=0, sticky="ew", pady=(0, 14))
         self._settings_cards.append(card)
         inner = card.inner
         SectionHeader(inner, self.fonts, "生成默认值", caption="不常改，改完即生效").grid(
-            row=0, column=0, sticky="ew", pady=(0, 10)
+            row=0, column=0, sticky="ew", pady=(0, 8)
         )
 
         row = self._settings_row(inner, "记住生成选项", "下次打开沿用这次的勾选")
@@ -1569,7 +1569,7 @@ class ModernLootTableGUI:
         ).grid(row=0, column=2, padx=(6, 0))
 
         # --- workspace / about -----------------------------------------
-        card = TechCard(scroll, self.fonts, padding=18)
+        card = TechCard(scroll, self.fonts, padding=14)
         card.grid(row=2, column=0, sticky="ew", pady=(0, 14))
         self._settings_cards.append(card)
         inner = card.inner
@@ -1582,7 +1582,7 @@ class ModernLootTableGUI:
             font=self.fonts.font(FS_MICRO, mono=True), text_color=Palette.MUTED,
         ).grid(row=1, column=0, sticky="w")
         actions = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
-        actions.grid(row=2, column=0, sticky="w", pady=(12, 0))
+        actions.grid(row=2, column=0, sticky="w", pady=(8, 0))
         ctk.CTkButton(
             actions, text="打开工作区目录", width=142, height=34,
             font=self.fonts.font(FS_MICRO, cjk=True), command=self._open_workspace,
@@ -1612,10 +1612,37 @@ class ModernLootTableGUI:
             return
         width = width or self.settings_page.winfo_width()
         wide = width >= 1080
+        scroll = self.settings_scroll
+        if wide:
+            scroll.grid_columnconfigure(0, weight=3, minsize=520)
+            scroll.grid_columnconfigure(1, weight=2, minsize=360)
+        else:
+            scroll.grid_columnconfigure(0, weight=1, minsize=0)
+            scroll.grid_columnconfigure(1, weight=0, minsize=0)
         placements = ((0, 0), (1, 0), (0, 1)) if wide else ((0, 0), (1, 0), (2, 0))
         for card, (row, column) in zip(cards, placements):
             card.grid_configure(row=row, column=column, sticky="nsew" if wide else "ew",
-                                pady=(0, 14))
+                                pady=(0, 14), padx=(0, 0))
+        self.root.after_idle(self._sync_settings_scrollbar)
+
+    def _sync_settings_scrollbar(self):
+        """Hide the scrollbar when the page fits (an inert bar reads unfinished)."""
+        scroll = getattr(self, "settings_scroll", None)
+        if scroll is None:
+            return
+        try:
+            canvas = scroll._parent_canvas
+            bbox = canvas.bbox("all")
+            needed = (bbox[3] - bbox[1]) if bbox else 0
+            visible = canvas.winfo_height()
+            bar = scroll._scrollbar
+            # a few px of overflow is invisible; showing a bar for it looks broken
+            if needed <= visible + 10:
+                bar.grid_remove()
+            else:
+                bar.grid()
+        except Exception:
+            pass
 
     def _segmented(self, master, values, variable, command, mono: bool = False):
         return Segmented(master, self.fonts, values, variable, command, mono=mono)
@@ -1624,21 +1651,21 @@ class ModernLootTableGUI:
         """Label column + control right next to it (no dead space at the far edge)."""
         index = getattr(master, "_settings_row_index", 0)
         row = ctk.CTkFrame(master, fg_color="transparent", corner_radius=0)
-        row.grid(row=index * 2 + 1, column=0, sticky="ew", pady=(0, 4))
+        row.grid(row=index * 2 + 1, column=0, sticky="ew", pady=(0, 2))
         row.grid_columnconfigure(0, minsize=208, weight=0)
         row.grid_columnconfigure(1, weight=1)
         ctk.CTkLabel(
-            row, text=title, anchor="w", height=22,
+            row, text=title, anchor="w", height=20,
             font=self.fonts.font(FS_ROW, "bold", cjk=True), text_color=Palette.INK,
         ).grid(row=0, column=0, sticky="w")
         if detail:
             ctk.CTkLabel(
-                row, text=detail, anchor="w", justify="left", height=18, wraplength=200,
+                row, text=detail, anchor="w", justify="left", height=16, wraplength=196,
                 font=self.fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
             ).grid(row=1, column=0, sticky="w", pady=(1, 0))
         controls = ctk.CTkFrame(row, fg_color="transparent", corner_radius=0)
         if stack:
-            controls.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+            controls.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         else:
             controls.grid(row=0, column=1, rowspan=2, sticky="ew")
         controls.grid_columnconfigure(0, weight=1)

@@ -70,11 +70,11 @@ class Toggle(ctk.CTkFrame):
 
     def _draw_switch(self, *_):
         checked = self.variable.get()
-        color = Palette.ACCENT if checked else Palette.SWITCH_OFF
+        color = Palette.ACTION if checked else Palette.SWITCH_OFF
         if not self.enabled:
             # a disabled ON switch keeps a 40% accent tint: same hue, clearly
             # not interactive, and it no longer reads as "on and clickable"
-            color = _blend(Palette.SURFACE, Palette.ACCENT, 0.38) if checked else Palette.SURFACE_SUNKEN
+            color = _blend(Palette.SURFACE, Palette.ACTION, 0.38) if checked else Palette.SURFACE_SUNKEN
         self.configure(fg_color=color)
         self.thumb.place(relx=.70 if checked else .30, rely=.5, anchor="center")
 
@@ -122,7 +122,7 @@ class StatusPanel(tk.Canvas):
         self._time = self.create_text(0, 0, text="00:00", anchor="e", fill=detail)
         self._track = self.create_line(0, 0, 1, 0, capstyle="round", fill=track)
         self._bar = self.create_line(0, 0, 1, 0, capstyle="round",
-                                     fill=Palette.ACTIVE if art.dark else Palette.ACCENT)
+                                     fill=Palette.ACTION)
         self._counts = [self.create_text(0, 0, text="0", fill=ink) for _ in range(3)]
         self._labels = [self.create_text(0, 0, text=s, fill=muted) for s in ("枪械", "配件", "近战")]
         self._lines = [self.create_line(0, 0, 0, 1, fill=separator) for _ in range(2)]
