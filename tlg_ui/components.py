@@ -94,7 +94,7 @@ class TechCard(ctk.CTkFrame):
     """A borderless panel lifted by a genuine soft shadow."""
 
     def __init__(self, master, fonts: TypeBook, padding: int = 20, tone: str | None = None,
-                 radius: int = RADIUS_LG, inset: int = 10, elevation: float = 1.0):
+                 radius: int = RADIUS_LG, inset: int = 14, elevation: float = 1.0):
         super().__init__(master, fg_color="transparent", corner_radius=0)
         self.fonts = fonts
         self._radius = radius
@@ -103,13 +103,23 @@ class TechCard(ctk.CTkFrame):
 
         self.ambient, self.key = make_shadow_layers(
             self, inset=inset, radius=radius,
-            ambient=0.045 * elevation, key=0.07 * elevation,
+            ambient=0.085 * elevation, key=0.13 * elevation,
             bg=Palette.BG,
         )
 
         surface_colour = tone or Palette.SURFACE
+        # On a near-black page a shadow alone reads as nothing (measured 1.10:1),
+        # so the dark theme gets a 1px hairline as the primary separator.
+        dark_page = sum(int(Palette.BG.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) < 200
+        # CTk leaves a 1px transparent edge inside every rounded frame; without
+        # matching bg_color that edge shows the page colour and reads as a seam
+        # between the card and its own shadow. Paint it with the shadow's
+        # first-ring colour instead.
+        edge_colour = _blend(Palette.BG, Palette.SHADOW_INK, 0.13 * elevation)
         self.surface = ctk.CTkFrame(
-            self, fg_color=surface_colour, corner_radius=radius, border_width=0,
+            self, fg_color=surface_colour, bg_color=edge_colour, corner_radius=radius,
+            border_width=1 if dark_page else 0,
+            border_color=Palette.HAIRLINE if dark_page else surface_colour,
         )
         self.surface.grid(row=0, column=0, sticky="nsew", padx=inset, pady=inset)
         self.surface.grid_columnconfigure(0, weight=1)
@@ -118,6 +128,19 @@ class TechCard(ctk.CTkFrame):
         self.inner = ctk.CTkFrame(self.surface, fg_color=surface_colour, corner_radius=0)
         self.inner.grid(row=0, column=0, sticky="nsew", padx=padding, pady=padding)
         self.inner.grid_columnconfigure(0, weight=1)
+
+
+def vertical_rule(master, height: int = 44):
+    """A 1px column rule that actually renders.
+
+    A height=1 CTkFrame gridded sticky="ns" collapses to zero width, which is
+    why the first version of the stat strip had no dividers at all. This one is
+    constructed at 1xH and gridded with a fixed row height, so it always draws.
+    """
+    rule = ctk.CTkFrame(master, fg_color=Palette.DIVIDER, corner_radius=0,
+                        border_width=0, width=1, height=height)
+    rule.grid_propagate(False)
+    return rule
 
 
 class MetricCard(ctk.CTkFrame):
@@ -166,6 +189,59 @@ class MetricCard(ctk.CTkFrame):
         tick()
 
 
+class Segmented(ctk.CTkFrame):
+    """A segmented control drawn from three real buttons.
+
+    CTkSegmentedButton cannot colour its selected label independently of the
+    track (selected chip fill == label colour => 1.4:1 contrast) and ignores the
+    requested width, so the settings rows ended up with an unreadable,
+    undersized control. This one is explicit.
+    """
+
+    def __init__(self, master, fonts: TypeBook, values, variable, command=None,
+                 mono: bool = False, chip_width: int = 74):
+        super().__init__(master, fg_color=Palette.SURFACE_SUNKEN, corner_radius=RADIUS_SM,
+                         height=34, border_width=0)
+        self.grid_propagate(False)
+        self._variable = variable
+        self._command = command
+        self._buttons = {}
+        track = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
+        track.pack(fill="both", expand=True, padx=2, pady=2)
+        for index, value in enumerate(values):
+            button = ctk.CTkButton(
+                track, text=value, width=chip_width, height=28,
+                font=fonts.font(FS_MICRO, "bold", cjk=not mono, mono=mono),
+                fg_color="transparent", hover_color=Palette.DIVIDER,
+                text_color=Palette.INK_SOFT, corner_radius=RADIUS_SM - 1,
+                border_width=0, command=lambda v=value: self.select(v),
+            )
+            button.pack(side="left", padx=(0 if index == 0 else 4, 0))
+            self._buttons[value] = button
+        self._paint()
+        try:
+            variable.trace_add("write", lambda *_: self._paint())
+        except Exception:
+            pass
+
+    def select(self, value):
+        self._variable.set(value)
+        self._paint()
+        if self._command:
+            self._command(value)
+
+    def _paint(self):
+        current = self._variable.get()
+        for value, button in self._buttons.items():
+            active = value == current
+            button.configure(
+                fg_color=Palette.SURFACE if active else "transparent",
+                hover_color=Palette.SURFACE if active else Palette.DIVIDER,
+                text_color=Palette.INK if active else Palette.INK_SOFT,
+                border_width=0,
+            )
+
+
 class SoftSwitch(ctk.CTkFrame):
     """A small hand-drawn toggle so both states look identical and calm.
 
@@ -184,11 +260,12 @@ class SoftSwitch(ctk.CTkFrame):
         self._command = command
         self._pos = 1.0 if bool(variable.get()) else 0.0
         self._token = 0
+        self._enabled = True
         self.grid_propagate(False)
-        self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=Palette.SURFACE,
+        self._bg = surface_behind(master)
+        self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=self._bg,
                                 highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
         self.canvas.pack()
-        self._bg = Palette.SURFACE
         self.canvas.bind("<Button-1>", self._toggle)
         self.canvas.bind("<space>", self._toggle)
         try:
@@ -198,6 +275,8 @@ class SoftSwitch(ctk.CTkFrame):
         self._render()
 
     def _colours(self):
+        if not self._enabled:
+            return Palette.SURFACE_SUNKEN, Palette.SURFACE_ALT, Palette.HAIRLINE
         on = bool(self._variable.get())
         return (Palette.INK if on else Palette.SURFACE_SUNKEN,
                 Palette.SURFACE if on else Palette.SURFACE,
@@ -249,10 +328,17 @@ class SoftSwitch(ctk.CTkFrame):
         tick()
 
     def _toggle(self, _event=None):
+        if not self._enabled:
+            return "break"
         self._variable.set(not bool(self._variable.get()))
         if self._command:
             self._command()
         return "break"
+
+    def set_enabled(self, enabled: bool):
+        self._enabled = bool(enabled)
+        self.canvas.configure(cursor="hand2" if self._enabled else "arrow")
+        self._render()
 
     def configure_switch(self, *, bg: str):
         self._bg = bg
@@ -279,6 +365,15 @@ class ToggleRow(ctk.CTkFrame):
         self.detail.grid(row=1, column=0, sticky="w", pady=(1, 0))
         self.switch = SoftSwitch(self, variable, command)
         self.switch.grid(row=0, column=1, rowspan=2, sticky="e", padx=(14, 0))
+        self.bind("<Configure>", self._reflow)
+
+    def _reflow(self, event):
+        """Wrap the caption with the column so narrow windows never cut it."""
+        available = max(120, event.width - 64)
+        try:
+            self.detail.configure(wraplength=available)
+        except Exception:
+            pass
 
 
 class ChoiceDialog(ctk.CTkToplevel):
@@ -318,11 +413,12 @@ class ChoiceDialog(ctk.CTkToplevel):
                 font=fonts.font(FS_BODY, cjk=True),
                 command=lambda: self._finish(None), **flat_button_kwargs("ghost"),
             ).grid(row=0, column=1, padx=(0, 6))
-        ctk.CTkButton(
-            actions, text=no, width=92, height=38,
-            font=fonts.font(FS_BODY, cjk=True),
-            command=lambda: self._finish(False), **flat_button_kwargs("secondary"),
-        ).grid(row=0, column=2, padx=(0, 8))
+        if no:
+            ctk.CTkButton(
+                actions, text=no, width=92, height=38,
+                font=fonts.font(FS_BODY, cjk=True),
+                command=lambda: self._finish(False), **flat_button_kwargs("secondary"),
+            ).grid(row=0, column=2, padx=(0, 8))
         ctk.CTkButton(
             actions, text=yes, width=112, height=38,
             font=fonts.font(FS_BODY, "bold", cjk=True),
@@ -331,6 +427,7 @@ class ChoiceDialog(ctk.CTkToplevel):
         ).grid(row=0, column=3)
 
         self.update_idletasks()
+        self.configure(fg_color=Palette.SURFACE)
         self._center(master, width)
         self.protocol("WM_DELETE_WINDOW", lambda: self._finish(None))
         self.bind("<Escape>", lambda _e: self._finish(None))
@@ -406,17 +503,22 @@ class RaisedButton(ctk.CTkFrame):
         return super().cget(key)
 
 
-class SlideDrawer(ctk.CTkFrame):
+class SlideDrawer(tk.Frame):
     """A floating right-edge panel with a real shadow and an ease-out slide."""
 
     def __init__(self, master, fonts: TypeBook, width: int = 430, title: str = "控制台"):
-        super().__init__(master, width=width, fg_color=Palette.BG, corner_radius=0, border_width=0)
+        super().__init__(master, width=width, height=1, bg=Palette.BG,
+                         highlightthickness=0, bd=0)
+        # Without this the frame shrinks to its children and the panel width
+        # silently collapses (the "264px drawer" bug).
+        self.pack_propagate(False)
+        self.grid_propagate(False)
         self.fonts = fonts
         self.panel_width = width
         self.is_open = False
         self._anim_token = 0
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
+        self.grid_rowconfigure(0, weight=1)
 
         self._inset = 12
         self.ambient, self.key = make_shadow_layers(
@@ -425,7 +527,7 @@ class SlideDrawer(ctk.CTkFrame):
         )
 
         self.panel = ctk.CTkFrame(self, fg_color=Palette.SURFACE, corner_radius=0, border_width=0)
-        self.panel.grid(row=0, column=0, sticky="nsew", padx=(10, 0), pady=0)
+        self.panel.grid(row=0, column=0, sticky="nsew", padx=(12, 0), pady=0)
         self.grid_rowconfigure(0, weight=1)
         self.grid_columnconfigure(0, weight=1)
         self.panel.grid_columnconfigure(0, weight=1)
@@ -451,6 +553,9 @@ class SlideDrawer(ctk.CTkFrame):
         self.body.grid_columnconfigure(0, weight=1)
         self.body.grid_rowconfigure(1, weight=1)
 
+        # CTkFrame rejects width/height in place(); size it through configure()
+        # and let place() only position it, otherwise the panel collapses to
+        # its content width.
         self.place(relx=1.0, x=width, y=0, relheight=1.0, anchor="ne")
 
     def open(self):
@@ -507,8 +612,8 @@ class Toast(ctk.CTkFrame):
         self.grid_rowconfigure(0, weight=1)
 
         self._shadow, _ = make_shadow_layers(
-            self, inset=8, radius=RADIUS_LG, ambient=0.05, key=0.10, key_offset=(0, 3),
-            bg=Palette.BG,
+            self, inset=8, radius=RADIUS_LG, ambient=0.07, key=0.13, key_offset=(0, 3),
+            bg=surface_behind(master),
         )
         self.panel = ctk.CTkFrame(
             self, fg_color=Palette.SURFACE, corner_radius=RADIUS_LG, border_width=0,

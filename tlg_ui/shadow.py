@@ -95,8 +95,11 @@ class SoftShadow(tk.Canvas):
         ox, oy = self._offset
         left, top = inset + ox, inset + oy
         right, bottom = width - inset + ox, height - inset + oy
+        # Step 0 must overlap the surface by 1px: the key layer is offset
+        # downward, so a zero-overlap ring leaves an unpainted band of page
+        # colour between the card and its own shadow (a visible seam).
         for step in range(self._rings, -1, -1):
-            grow = inset * step / self._rings
+            grow = inset * step / self._rings - (4 if step == 0 else 0)
             alpha = self._opacity * (1 - step / self._rings) ** 1.9
             colour = _blend(self._bg, self._ink, alpha)
             self.create_polygon(
@@ -106,18 +109,18 @@ class SoftShadow(tk.Canvas):
             )
 
 
-def make_shadow_layers(host, *, inset=8, radius=10, ambient=0.05, key=0.07,
+def make_shadow_layers(host, *, inset=8, radius=10, ambient=0.085, key=0.13,
                        key_offset=(0, 2), bg=None, ink=None):
     """Two stacked shadows: wide ambient + tight key, both behind the surface."""
     bg = bg or Palette.BG
     ink = ink or Palette.SHADOW_INK
     ambient_layer = SoftShadow(
-        host, bg=bg, ink=ink, inset=inset + 4, radius=radius,
-        opacity=ambient, offset=(0, 0), rings=11,
+        host, bg=bg, ink=ink, inset=inset + 6, radius=radius,
+        opacity=ambient, offset=(0, -1), rings=14,
     )
     key_layer = SoftShadow(
         host, bg=bg, ink=ink, inset=inset, radius=radius,
-        opacity=key, offset=key_offset, rings=8,
+        opacity=key, offset=key_offset, rings=12,
     )
     ambient_layer.place(x=0, y=0, relwidth=1, relheight=1)
     key_layer.place(x=0, y=0, relwidth=1, relheight=1)
