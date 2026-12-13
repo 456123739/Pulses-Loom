@@ -55,7 +55,7 @@ class Toggle(ctk.CTkFrame):
         self.variable, self.command = variable, command
         self.enabled = True
         self.thumb = ctk.CTkFrame(self, width=18, height=18, corner_radius=9,
-                                  fg_color="#ffffff", cursor="hand2")
+                                  fg_color=Palette.SURFACE, cursor="hand2")
         self._trace = variable.trace_add("write", self._draw_switch)
         self._draw_switch()
         for control in (self, self.thumb):
@@ -67,10 +67,9 @@ class Toggle(ctk.CTkFrame):
 
     def _draw_switch(self, *_):
         checked = self.variable.get()
-        off = "#62635f" if ctk.get_appearance_mode() == "Dark" else "#c9cac5"
-        color = Palette.ACCENT if checked else off
+        color = Palette.ACCENT if checked else Palette.SWITCH_OFF
         if not self.enabled:
-            color = "#ba8b72" if checked else Palette.HAIRLINE_STRONG
+            color = Palette.ACCENT if checked else Palette.HAIRLINE_STRONG
         self.configure(fg_color=color)
         self.thumb.place(relx=.70 if checked else .30, rely=.5, anchor="center")
 
@@ -103,11 +102,11 @@ class StatusPanel(tk.Canvas):
                          background=self.background)
         self.fonts, self.art = fonts, art
         self._scale = parent._get_widget_scaling
-        ink = "#f7f9ff" if art.dark else Palette.INK
-        detail = "#d8deee" if art.dark else "#544e49"
-        muted = "#bdc6db" if art.dark else "#69615a"
-        track = "#41495e" if art.dark else "#e8e2d9"
-        separator = "#373e51" if art.dark else "#e6dfd5"
+        ink = Palette.SCENE_INK
+        detail = Palette.SCENE_DETAIL
+        muted = Palette.SCENE_MUTED
+        track = Palette.SCENE_TRACK
+        separator = Palette.SCENE_RULE
         self._scene = self.create_image(0, 0, anchor="nw")
         self._pulse = self.create_image(0, 0, anchor="w")
         self._heading = self.create_text(0, 0, text="运行状态", anchor="w", fill=ink)

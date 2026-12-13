@@ -39,10 +39,10 @@ def main() -> int:
         assert store.resolve_theme({"theme_mode": "light", "light_palette": "frost"}) == "frost"
         # v1.3 warm-black night + neutral paper day (no more tinted "kraft" BG)
         apply_theme("midnight")
-        assert Palette.BG == "#141312", Palette.BG
-        assert Palette.SURFACE == "#1F1D1B", Palette.SURFACE
+        assert Palette.BG == "#141514", Palette.BG
+        assert Palette.SURFACE == "#1D1E1C", Palette.SURFACE
         apply_theme("ink")
-        assert Palette.BG == "#F1F0EC", Palette.BG
+        assert Palette.BG == "#F7F7F5", Palette.BG
         assert Palette.SURFACE == "#FFFFFF", Palette.SURFACE
         print("settings contract PASS")
         return 0
