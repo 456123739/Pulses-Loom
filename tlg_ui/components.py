@@ -26,10 +26,14 @@ from .theme import (
 
 
 def hairline(master, color=None, height=1, width=0):
-    return ctk.CTkFrame(
-        master, height=height, width=width, fg_color=color or Palette.DIVIDER,
-        corner_radius=0, border_width=0,
-    )
+    """A divider that actually renders.
+
+    A 1px CTkFrame draws its rounded rectangle at height-1, so a "hairline" made
+    from CTk collapses to zero pixels (measured: 0 divider pixels in every
+    screenshot). A plain Tk frame paints the single row.
+    """
+    return tk.Frame(master, height=height, width=width if width else 1,
+                    bg=color or Palette.DIVIDER, bd=0, highlightthickness=0)
 
 
 def _pill_points(x0, y0, x1, y1, radius, steps=8):
@@ -50,6 +54,11 @@ def _pill_points(x0, y0, x1, y1, radius, steps=8):
 def _blend(bottom: str, top: str, alpha: float) -> str:
     from .shadow import _blend as blend
     return blend(bottom, top, alpha)
+
+
+def focusable(widget, colour: str | None = None):
+    """Alias kept short for call sites: make a control reachable and visible."""
+    return attach_focus_ring(widget, colour)
 
 
 def attach_focus_ring(widget, colour: str | None = None):
@@ -90,6 +99,44 @@ def attach_focus_ring(widget, colour: str | None = None):
                 bound.bind(sequence, handler, add="+")
             except Exception:
                 pass
+    return widget
+
+
+def set_subtree_focusable(root, enabled: bool):
+    """Take an off-screen surface out of (or back into) the Tab order.
+
+    Tk keeps placed-but-off-screen widgets in the focus chain, which is how the
+    closed drawers ended up as four tab stops outside the window.
+    """
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        for target in (node, getattr(node, "_canvas", None), getattr(node, "_entry", None)):
+            if target is None:
+                continue
+            try:
+                target.configure(takefocus=1 if enabled else 0)
+            except Exception:
+                pass
+        try:
+            stack.extend(node.winfo_children())
+        except Exception:
+            pass
+
+
+def focusable_input(widget, colour: str | None = None):
+    """CTkEntry / CTkComboBox focus through their internal tk.Entry."""
+    colour = colour or Palette.FOCUS
+    inner = getattr(widget, "_entry", None) or getattr(widget, "_canvas", None) or widget
+    try:
+        inner.configure(takefocus=1)
+    except Exception:
+        pass
+    try:
+        inner.bind("<FocusIn>", lambda _e: widget.configure(border_width=1, border_color=colour), add="+")
+        inner.bind("<FocusOut>", lambda _e: widget.configure(border_width=0), add="+")
+    except Exception:
+        pass
     return widget
 
 
@@ -171,65 +218,6 @@ class TechCard(ctk.CTkFrame):
         self.inner.grid_columnconfigure(0, weight=1)
 
 
-def vertical_rule(master, height: int = 44):
-    """A 1px column rule that actually renders.
-
-    A height=1 CTkFrame gridded sticky="ns" collapses to zero width, which is
-    why the first version of the stat strip had no dividers at all. This one is
-    constructed at 1xH and gridded with a fixed row height, so it always draws.
-    """
-    rule = ctk.CTkFrame(master, fg_color=Palette.DIVIDER, corner_radius=0,
-                        border_width=0, width=1, height=height)
-    rule.grid_propagate(False)
-    return rule
-
-
-class MetricCard(ctk.CTkFrame):
-    """A bare statistic: number over label, no tile, no accent rule."""
-
-    def __init__(self, master, fonts: TypeBook, label: str, sublabel: str = "", accent: str = ""):
-        super().__init__(master, fg_color="transparent", corner_radius=0)
-        self.fonts = fonts
-        self.value = 0
-        self._target = 0
-        self._anim_token = 0
-        self.grid_columnconfigure(0, weight=1)
-
-        self.value_label = ctk.CTkLabel(
-            self, text="0", anchor="w", height=32,
-            font=fonts.font(FS_DISPLAY, "bold", cjk=True), text_color=Palette.INK,
-        )
-        self.value_label.grid(row=0, column=0, sticky="w")
-        self.caption = ctk.CTkLabel(
-            self, text=label or sublabel, anchor="w", height=18,
-            font=fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
-        )
-        self.caption.grid(row=1, column=0, sticky="w", pady=(2, 0))
-
-    def set_value(self, target: int):
-        target = max(0, int(target))
-        if target == self._target:
-            return
-        self._target = target
-        self._anim_token += 1
-        token = self._anim_token
-        start = self.value
-        steps = 14
-
-        def tick(i=0):
-            if token != self._anim_token:
-                return
-            eased = 1 - (1 - min(1.0, i / steps)) ** 3
-            self.value = int(round(start + (target - start) * eased))
-            self.value_label.configure(text=f"{self.value:,}")
-            if i < steps:
-                self.after(16, lambda: tick(i + 1))
-            else:
-                self.value = target
-
-        tick()
-
-
 class Segmented(ctk.CTkFrame):
     """A segmented control drawn from three real buttons.
 
@@ -258,6 +246,7 @@ class Segmented(ctk.CTkFrame):
                 border_width=0, command=lambda v=value: self.select(v),
             )
             button.pack(side="left", padx=(0 if index == 0 else 4, 0))
+            focusable(button)
             self._buttons[value] = button
         self._paint()
         try:
@@ -279,142 +268,11 @@ class Segmented(ctk.CTkFrame):
                 fg_color=Palette.SURFACE if active else "transparent",
                 hover_color=Palette.SURFACE if active else Palette.DIVIDER,
                 text_color=Palette.INK if active else Palette.INK_SOFT,
-                border_width=0,
+                # a fill swap alone measured 1.23:1 against the track, so the
+                # selected chip also carries a 1px outline (non-colour cue)
+                border_width=1 if active else 0,
+                border_color=Palette.INK if active else Palette.SURFACE,
             )
-
-
-class SoftSwitch(ctk.CTkFrame):
-    """A small hand-drawn toggle so both states look identical and calm.
-
-    The vendor switch mixes track and knob geometry unpredictably at non-default
-    sizes, which showed up as a white knob hanging off the track edge. Drawing
-    two rounded rectangles is cheaper than debugging that.
-    """
-
-    W, H = 42, 24
-    PAD = 3
-
-    def __init__(self, master, variable, command=None):
-        super().__init__(master, fg_color="transparent", width=self.W, height=self.H,
-                         corner_radius=0)
-        self._variable = variable
-        self._command = command
-        self._pos = 1.0 if bool(variable.get()) else 0.0
-        self._token = 0
-        self._enabled = True
-        self.grid_propagate(False)
-        self._bg = surface_behind(master)
-        self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=self._bg,
-                                highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
-        self.canvas.pack()
-        self.canvas.bind("<Button-1>", self._toggle)
-        self.canvas.bind("<space>", self._toggle)
-        try:
-            variable.trace_add("write", lambda *_: self._sync())
-        except Exception:
-            pass
-        self._render()
-
-    def _colours(self):
-        if not self._enabled:
-            return Palette.SURFACE_SUNKEN, Palette.SURFACE_ALT, Palette.HAIRLINE
-        on = bool(self._variable.get())
-        return (Palette.INK if on else Palette.SURFACE_SUNKEN,
-                Palette.SURFACE if on else Palette.SURFACE,
-                Palette.HAIRLINE_STRONG)
-
-    def _render(self):
-        self.canvas.delete("all")
-        track_on, knob, edge = self._colours()
-        radius = self.H / 2
-        self.canvas.create_polygon(
-            _pill_points(0.5, 0.5, self.W - 0.5, self.H - 0.5, radius),
-            fill=track_on, outline="", smooth=True,
-        )
-        if not bool(self._variable.get()):
-            self.canvas.create_polygon(
-                _pill_points(0.5, 0.5, self.W - 0.5, self.H - 0.5, radius),
-                fill="", outline=edge, width=1, smooth=True,
-            )
-        knob_r = radius - self.PAD
-        travel = self.W - 2 * radius
-        cx = radius + travel * self._pos
-        cy = self.H / 2
-        shade = _blend(Palette.SURFACE, Palette.SHADOW_INK, 0.10)
-        self.canvas.create_oval(cx - knob_r, cy - knob_r + 1, cx + knob_r, cy + knob_r + 1,
-                                fill=shade, outline="")
-        self.canvas.create_oval(cx - knob_r, cy - knob_r, cx + knob_r, cy + knob_r,
-                                fill=knob, outline="")
-
-    def _sync(self):
-        target = 1.0 if bool(self._variable.get()) else 0.0
-        if abs(target - self._pos) < 0.01:
-            return
-        self._token += 1
-        token = self._token
-        start = self._pos
-
-        def tick(i=0):
-            if token != self._token:
-                return
-            eased = 1 - (1 - min(1.0, i / 9)) ** 3
-            self._pos = start + (target - start) * eased
-            self._render()
-            if i < 9:
-                self.after(12, lambda: tick(i + 1))
-            else:
-                self._pos = target
-                self._render()
-
-        tick()
-
-    def _toggle(self, _event=None):
-        if not self._enabled:
-            return "break"
-        self._variable.set(not bool(self._variable.get()))
-        if self._command:
-            self._command()
-        return "break"
-
-    def set_enabled(self, enabled: bool):
-        self._enabled = bool(enabled)
-        self.canvas.configure(cursor="hand2" if self._enabled else "arrow")
-        self._render()
-
-    def configure_switch(self, *, bg: str):
-        self._bg = bg
-        self.canvas.configure(bg=bg)
-        self._render()
-
-
-class ToggleRow(ctk.CTkFrame):
-    """A labelled switch; the switch itself shows its state, so no 开/关 text."""
-
-    def __init__(self, master, fonts: TypeBook, title: str, detail: str,
-                 variable, command: Callable | None = None):
-        super().__init__(master, fg_color="transparent", corner_radius=0)
-        self.grid_columnconfigure(0, weight=1)
-        self.title = ctk.CTkLabel(
-            self, text=title, anchor="w", height=22,
-            font=fonts.font(FS_ROW, "bold", cjk=True), text_color=Palette.INK,
-        )
-        self.title.grid(row=0, column=0, sticky="w")
-        self.detail = ctk.CTkLabel(
-            self, text=detail, anchor="w", justify="left", wraplength=232, height=18,
-            font=fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
-        )
-        self.detail.grid(row=1, column=0, sticky="w", pady=(1, 0))
-        self.switch = SoftSwitch(self, variable, command)
-        self.switch.grid(row=0, column=1, rowspan=2, sticky="e", padx=(14, 0))
-        self.bind("<Configure>", self._reflow)
-
-    def _reflow(self, event):
-        """Wrap the caption with the column so narrow windows never cut it."""
-        available = max(120, event.width - 64)
-        try:
-            self.detail.configure(wraplength=available)
-        except Exception:
-            pass
 
 
 class ChoiceDialog(ctk.CTkToplevel):
@@ -606,6 +464,7 @@ class SlideDrawer(tk.Frame):
             return
         self.is_open = True
         self._animating = True
+        set_subtree_focusable(self, True)
         self.lift()
         self._anim_token += 1
         token = self._anim_token
@@ -629,6 +488,8 @@ class SlideDrawer(tk.Frame):
 
     def _settle(self):
         self._animating = False
+        if not self.is_open:
+            set_subtree_focusable(self, False)
         """Let the owner republish state (UI probe, nav highlight, tests)."""
         if callable(getattr(self, "on_settled", None)):
             try:

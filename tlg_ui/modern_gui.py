@@ -23,7 +23,7 @@ import customtkinter as ctk
 
 from .components import (
     ChoiceDialog, Segmented, SectionHeader, SlideDrawer, TechCard, Toast,
-    attach_focus_ring, hairline,
+    attach_focus_ring, focusable_input, hairline, set_subtree_focusable,
 )
 from .drafts import open_drafts_dialog, save_draft_dialog
 from .workbench import Artwork, StatusPanel, Toggle
@@ -98,7 +98,7 @@ class ModernLootTableGUI:
         except Exception:
             pass
         self.root.geometry("1000x720" if self._automation_mode else "1200x780")
-        self.root.minsize(900, 680)
+        self.root.minsize(860, 600)
         self.fonts = TypeBook(self.root)
         self._activity_font = tkfont.Font(root=self.root, family=self.fonts.cjk, size=-14)
         self._activity_pending = False
@@ -270,10 +270,10 @@ class ModernLootTableGUI:
         self.status_label = StatusPanel(self.body, self.fonts, self.art)
         self.status_label.grid(row=0, column=1, sticky="nsew", padx=(9, 0), pady=(0, 9))
         self.status_bar = self.status_label
-        self._build_activity_card(self._card(1, 1, "terminal", "最近活动"))
+        self.activity_rows = []
+        self._build_output_card(self._card(1, 1, "folder", "将写入"))
 
         self._build_drawer()
-        self._build_advanced_drawer()
         self._build_inventory_drawer()
         self.inventory_drawer.on_settled = self._publish_ui_probe
         self.drawer.on_settled = self._sync_drawer_nav
@@ -385,8 +385,8 @@ class ModernLootTableGUI:
         row = ctk.CTkFrame(self.content, fg_color="transparent", corner_radius=0)
         row.grid(row=0, column=0, sticky="ew", pady=(0, 20))
         row.grid_columnconfigure(0, weight=1)
-        self._label(row, "TaCZ 战利品生成器", 30, "bold", color=Palette.INK,
-                    height=44).grid(row=0, column=0, sticky="w")
+        self._label(row, "TaCZ 战利品生成器", FS_DISPLAY, "bold", color=Palette.INK,
+                    height=38).grid(row=0, column=0, sticky="w", padx=(32, 0))
         self.save_draft_button = self._button(row, "保存草稿", lambda: save_draft_dialog(self),
                                                "save", "secondary", 124, 44, weight="bold")
         self.save_draft_button.grid(row=0, column=1, padx=(0, 12))
@@ -402,28 +402,27 @@ class ModernLootTableGUI:
         self.stop_button.grid(row=0, column=3)
         self.stop_button.grid_remove()
 
-    def _card(self, row, col, icon, title):
-        card = ctk.CTkFrame(self.body, fg_color=Palette.SURFACE, border_color=Palette.HAIRLINE,
-                            corner_radius=16, border_width=1, width=1, height=1)
-        card.grid(row=row, column=col, sticky="nsew", padx=(9, 0) if col else (0, 9),
-                  pady=(9, 0) if row else (0, 9))
-        card.grid_propagate(False)
+    def _card(self, row, col, icon, title, rowspan: int = 1):
+        """One card language for both pages: borderless TechCard + soft shadow."""
+        card = TechCard(self.body, self.fonts, padding=18)
+        card.grid(row=row, column=col, rowspan=rowspan, sticky="nsew",
+                  padx=(0, 9) if col else (0, 9), pady=(0, 9))
         card.grid_columnconfigure(0, weight=1)
-        card.grid_rowconfigure(1, weight=1)
-        head = ctk.CTkFrame(card, corner_radius=0, fg_color="transparent", height=32)
-        head.grid(row=0, column=0, sticky="ew", padx=(24, 16), pady=(15, 4))
+        head = ctk.CTkFrame(card.inner, corner_radius=0, fg_color="transparent", height=30)
+        head.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         head.grid_columnconfigure(1, weight=1)
-        ctk.CTkLabel(head, text=title, image=self.art(icon), compound="left", padx=8, height=32,
-                     text_color=Palette.INK, font=self.fonts.font(18, "bold", cjk=True)).grid(
+        ctk.CTkLabel(head, text=title, image=self.art(icon), compound="left", padx=8, height=30,
+                     text_color=Palette.INK, font=self.fonts.font(FS_ROW, "bold", cjk=True)).grid(
                          row=0, column=0, sticky="w")
-        inner = ctk.CTkFrame(card, corner_radius=0, fg_color="transparent", height=1)
-        inner.grid(row=1, column=0, padx=25, pady=(0, 12), sticky="nsew")
+        inner = ctk.CTkFrame(card.inner, corner_radius=0, fg_color="transparent", height=1)
+        inner.grid(row=1, column=0, sticky="nsew")
+        card.inner.grid_rowconfigure(1, weight=1)
         inner.grid_columnconfigure(0, weight=1)
         return head, inner
 
     def _build_target_card(self, panel):
         head, inner = panel
-        self.inventory_button = self._button(head, "枪包清单  ↗", self.open_inventory, width=94, size=13, height=32)
+        self.inventory_button = self._button(head, "枪包清单", self.open_inventory, width=94, size=13, height=32)
         self.inventory_button.grid(row=0, column=2)
         for r in (0, 1, 3):
             inner.grid_rowconfigure(r, weight=1)
@@ -453,10 +452,10 @@ class ModernLootTableGUI:
         self.create_frame.grid(row=2, column=0, sticky="ew", pady=(0, 5))
         self.create_frame.grid_columnconfigure(1, weight=1)
         self._label(self.create_frame, "新数据包名称").grid(row=0, column=0, padx=(0, 8))
-        self.datapack_name_entry = ctk.CTkEntry(
+        self.datapack_name_entry = focusable_input(ctk.CTkEntry(
             self.create_frame, textvariable=self.custom_datapack_name, height=34,
             font=self.fonts.font(13), fg_color=Palette.SURFACE_ALT, border_width=1,
-            border_color=Palette.HAIRLINE_STRONG, text_color=Palette.INK)
+            border_color=Palette.HAIRLINE_STRONG, text_color=Palette.INK))
         self.datapack_name_entry.grid(row=0, column=1, sticky="ew", padx=(0, 8))
         self.create_button = self._button(self.create_frame, "创建", self.create_new_datapack,
                                           kind="secondary", width=72, height=34)
@@ -506,29 +505,49 @@ class ModernLootTableGUI:
         self._choices_changed()
 
     def _choices_changed(self):
+        self._refresh_output_card()
         self.sync_workbench()
         if self.remember_choices.get():
             self._save_settings()
 
-    def _build_activity_card(self, panel):
+    def _build_output_card(self, panel):
+        """What this run will produce: the four files, and whether they are on."""
         head, grid = panel
-        self._button(head, "查看全部  ↗", self.open_console, width=92, height=32, size=13).grid(row=0, column=2)
-        self.activity_rows = []
-        for i in range(4):
-            grid.grid_rowconfigure(i, weight=1, uniform="activity")
+        self.output_card_rows = []
+        files = (
+            ("guns", "tacz_gun.json", "枪械主表"),
+            ("types", "类型附表", "rifle / dmr / smg"),
+            ("attachments", "配件副表", "按配件类型分表"),
+            ("melee", "melee.json", "近战与投掷物"),
+        )
+        for index, (key, name, hint) in enumerate(files):
+            grid.grid_rowconfigure(index, weight=1, uniform="output")
             row = ctk.CTkFrame(grid, fg_color="transparent", corner_radius=0, height=1)
-            row.grid(row=i, column=0, sticky="nsew")
+            row.grid(row=index, column=0, sticky="nsew")
             row.grid_columnconfigure(1, weight=1)
             row.grid_rowconfigure(1, weight=1)
-            if i:
+            if index:
                 hairline(row).grid(row=0, column=0, columnspan=3, sticky="ew")
-            mark = self._label(row, "", 17, cjk=False)
-            mark.grid(row=1, column=0, sticky="w", padx=(0, 12))
-            text = self._label(row, "", 14, color=Palette.INK_SOFT)
-            text.grid(row=1, column=1, sticky="ew")
-            timestamp = self._label(row, "", 13, mono=True)
-            timestamp.grid(row=1, column=2, sticky="e", padx=(8, 0))
-            self.activity_rows.append((mark, text, timestamp))
+            mark = self._label(row, "✓", 15, cjk=False)
+            mark.grid(row=1, column=0, sticky="w", padx=(0, 10))
+            text = self._label(row, name, 14, "bold", mono=True, cjk=False)
+            text.grid(row=1, column=1, sticky="w")
+            note = self._label(row, hint, 13, color=Palette.MUTED)
+            note.grid(row=1, column=2, sticky="e", padx=(8, 0))
+            self.output_card_rows.append((key, mark, text, note))
+        self._refresh_output_card()
+
+    def _refresh_output_card(self):
+        rows = getattr(self, "output_card_rows", None)
+        if not rows:
+            return
+        enabled = {key: bool(variable.get()) for key, _, variable in self.options}
+        for key, mark, text, note in rows:
+            on = enabled.get(key, False)
+            colour = Palette.INK if on else Palette.MUTED_LIGHT
+            mark.configure(text="✓" if on else "·", text_color=Palette.SUCCESS if on else Palette.MUTED_LIGHT)
+            text.configure(text_color=colour)
+            note.configure(text_color=Palette.MUTED if on else Palette.MUTED_LIGHT)
 
     def _build_drawer(self):
         self.drawer = SlideDrawer(self.root, self.fonts, width=440, title="运行日志")
@@ -600,107 +619,6 @@ class ModernLootTableGUI:
                 self.notify("导出成功", "SUCCESS")
             except OSError as exc:
                 self.notify(str(exc), "ERROR")
-
-    def _build_advanced_drawer(self):
-        self.advanced_drawer = SlideDrawer(self.root, self.fonts, width=440, title="高级设置")
-        body = self.advanced_drawer.body
-        body.grid_columnconfigure(0, weight=1)
-        body.grid_rowconfigure(2, weight=1)
-
-        head = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
-        head.grid(row=0, column=0, sticky="ew", padx=18, pady=(18, 6))
-        head.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(
-            head, text="高级设置", anchor="w", height=28,
-            font=self.fonts.font(20, "bold", cjk=True), text_color=Palette.INK,
-        ).grid(row=0, column=0, sticky="w")
-        ctk.CTkLabel(
-            head, text="默认值已经适合大多数整合包。只在需要排错或自定义时调整。", anchor="w",
-            height=18, font=self.fonts.font(13, cjk=True), text_color=Palette.MUTED,
-        ).grid(row=1, column=0, sticky="w", pady=(1, 0))
-
-        panel = ctk.CTkFrame(
-            body, fg_color=Palette.SURFACE_ALT, border_width=1,
-            border_color=Palette.HAIRLINE, corner_radius=RADIUS_MD,
-        )
-        panel.grid(row=1, column=0, sticky="ew", padx=18, pady=(10, 0))
-        panel.grid_columnconfigure(1, weight=1)
-
-        self._label(panel, "线程", FS_ROW, "bold", height=20).grid(
-            row=0, column=0, sticky="w", padx=(14, 12), pady=(14, 6)
-        )
-        self.thread_selector = ctk.CTkSegmentedButton(
-            panel, values=["2", "4", "6", "8"], variable=self.thread_count_var,
-            height=30, font=self.fonts.font(13, "bold", mono=True),
-            fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
-            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
-            unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
-        )
-        self.thread_selector.grid(row=0, column=1, sticky="w", pady=(14, 6))
-
-        self._label(panel, "黑名单", FS_ROW, "bold", height=20).grid(
-            row=1, column=0, sticky="w", padx=(14, 12), pady=4
-        )
-        bl = ctk.CTkFrame(panel, fg_color="transparent", corner_radius=0)
-        bl.grid(row=1, column=1, sticky="ew", padx=(0, 14), pady=4)
-        bl.grid_columnconfigure(0, weight=1)
-        self.blacklist_entry = ctk.CTkEntry(
-            bl, textvariable=self.blacklist_file_var, height=30,
-            font=self.fonts.font(12, mono=True, cjk=False),
-            fg_color=Palette.SURFACE, border_color=Palette.HAIRLINE,
-            text_color=Palette.INK_SOFT,
-        )
-        self.blacklist_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
-        ctk.CTkButton(
-            bl, text="浏览", width=52, height=30, font=self.fonts.font(12, cjk=True),
-            command=self.browse_blacklist_file, **flat_button_kwargs("secondary"),
-        ).grid(row=0, column=1, padx=(0, 4))
-        ctk.CTkButton(
-            bl, text="重置", width=52, height=30, font=self.fonts.font(12, cjk=True),
-            command=self.reset_blacklist_file, **flat_button_kwargs("ghost"),
-        ).grid(row=0, column=2)
-
-        self._label(panel, "行为", FS_ROW, "bold", height=20).grid(
-            row=2, column=0, sticky="nw", padx=(14, 12), pady=(10, 14)
-        )
-        opts = ctk.CTkFrame(panel, fg_color="transparent", corner_radius=0)
-        opts.grid(row=2, column=1, sticky="w", padx=(0, 14), pady=(10, 14))
-        def option_row(parent, text, variable, first=False):
-            row = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
-            row.pack(anchor="w", pady=(0 if first else 8, 0))
-            ctk.CTkLabel(
-                row, text=text, anchor="w", height=24,
-                font=self.fonts.font(FS_BODY, cjk=True), text_color=Palette.INK_SOFT,
-            ).pack(side="left", padx=(0, 10))
-            Toggle(row, variable, self._save_settings).pack(side="left")
-
-        option_row(opts, "LRTactical 适配", self.lrtactical_var, first=True)
-        option_row(opts, "完成后打开主表", self.open_files_var)
-
-        note = ctk.CTkFrame(
-            body, fg_color=Palette.SURFACE_ALT, border_width=1,
-            border_color=Palette.HAIRLINE, corner_radius=RADIUS_MD,
-        )
-        note.grid(row=2, column=0, sticky="nsew", padx=18, pady=(14, 0))
-        note.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(
-            note, text="SAFE BY DEFAULT", anchor="w", height=18,
-            font=self.fonts.font(12, "bold", mono=True), text_color=Palette.SIGNAL,
-        ).grid(row=0, column=0, sticky="w", padx=14, pady=(14, 2))
-        ctk.CTkLabel(
-            note, text="重复包检测只给出候选组，不自动删除源文件。\n旧解压兼容模式仅通过 CLI 暴露，避免误触。",
-            anchor="w", justify="left", height=48,
-            font=self.fonts.font(13, cjk=True), text_color=Palette.INK_SOFT,
-        ).grid(row=1, column=0, sticky="w", padx=14, pady=(0, 12))
-
-        footer = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
-        footer.grid(row=3, column=0, sticky="ew", padx=18, pady=16)
-        footer.grid_columnconfigure(0, weight=1)
-        ctk.CTkButton(
-            footer, text="完成", width=110, height=38,
-            font=self.fonts.font(11, "bold", cjk=True),
-            command=self.advanced_drawer.close, **flat_button_kwargs("primary"),
-        ).grid(row=0, column=1, sticky="e")
 
     def _build_inventory_drawer(self):
         self.inventory_drawer = SlideDrawer(self.root, self.fonts, width=520, title="枪包清单")
@@ -825,7 +743,7 @@ class ModernLootTableGUI:
 
     def _combo(self, master, variable, values, command, filled: bool = False):
         surface = Palette.SURFACE_ALT if filled else Palette.SURFACE
-        return ctk.CTkComboBox(
+        return focusable_input(ctk.CTkComboBox(
             master, variable=variable, values=values, command=command,
             height=40 if filled else 34, width=120,
             font=self.fonts.font(FS_ROW if filled else 14, cjk=True),
@@ -836,7 +754,7 @@ class ModernLootTableGUI:
             dropdown_text_color=Palette.INK, text_color=Palette.INK,
             dropdown_font=self.fonts.font(14, cjk=True),
             state="readonly",
-        )
+        ))
 
     def _bind_shortcuts(self):
         self.root.bind("<Control-Return>", lambda _e: self.start_processing())
@@ -889,7 +807,7 @@ class ModernLootTableGUI:
 
     def _draw_activity(self):
         self._activity_pending = False
-        if not self.activity_rows[0][0].winfo_exists():
+        if not self.activity_rows or not self.activity_rows[0][0].winfo_exists():
             return
         # The first-run placeholder is written before a workspace is known;
         # once one is loaded the truthful line replaces it everywhere (the
@@ -994,18 +912,23 @@ class ModernLootTableGUI:
             self.status_label.elapsed(self._elapsed)
             self.status_label.detail()
         active = sum(var.get() for _, _, var in self.options)
+        # "Ready" means the run would actually produce something: tables chosen,
+        # a workspace with saves, and a concrete datapack (not the create form).
+        ready = bool(active) and os.path.isdir(self.source_dir) and bool(self.saves_list) \
+            and not self.datapack_create_mode
         self.select_all_button.configure(text="取消全选" if active == len(self.options) else "全选")
-        self.start_button.configure(state="normal" if active else "disabled",
-                                    fg_color=Palette.ACTION if active else Palette.SURFACE_SUNKEN,
-                                    text="再次生成" if self._completed else "开始生成")
+        self.start_button.configure(
+            state="normal" if ready else "disabled",
+            fg_color=Palette.ACTION if ready else Palette.SURFACE_SUNKEN,
+            text_color=Palette.ON_ACTION, text_color_disabled=Palette.INK_SOFT,
+            text="再次生成" if self._completed else "开始生成",
+        )
         if not self._completed:
             status = "准备就绪"
             if not active:
                 status = "未选生成内容"
-            elif not os.path.isdir(self.source_dir):
-                status = "等待配置"
-            elif not self.saves_list:
-                status = "未找到存档"
+            elif not os.path.isdir(self.source_dir) or not self.saves_list:
+                status = "还没找到 saves/ 目录"
             elif self.datapack_create_mode:
                 status = "待创建数据包"
             self.status_label.configure(text=status)
@@ -1054,10 +977,10 @@ class ModernLootTableGUI:
             )
             self.browse_button.grid_remove()
             self.status_label.configure(text="还没找到 saves/ 目录")
-            self.status_label.detail("旁边要有 saves/ 和 tacz/，选一次就记住了")
+            self.status_label.detail("旁边要有 saves/ 和 tacz/")
             self.start_button.configure(state="disabled", fg_color=Palette.SURFACE_SUNKEN,
-                                        text_color=Palette.MUTED,
-                                        text_color_disabled=Palette.MUTED)
+                                        text_color=Palette.INK_SOFT,
+                                        text_color_disabled=Palette.INK_SOFT)
         except Exception:
             pass
 
@@ -1087,9 +1010,9 @@ class ModernLootTableGUI:
             self.datapacks_list = []
             self.datapack_create_mode = False
             self.create_frame.grid_remove()
-            self.current_save.set("选择存档")
+            self.current_save.set("")
             self.datapack_combo.configure(values=[])
-            self.current_datapack.set("选择数据包")
+            self.current_datapack.set("")
             self.update_output_paths()
             self._enter_empty_state()
             return
@@ -1473,7 +1396,7 @@ class ModernLootTableGUI:
             button = self.drafts_button if key == "草稿箱" else self.nav_buttons[key]
             button.configure(text_color=Palette.ACTIVE if key == active else Palette.MUTED)
         self.nav_buttons["工作台"].configure(image=self.art("grid-active" if active == "工作台" else "grid"))
-        self.nav_buttons["设置"].configure(fg_color=Palette.SURFACE_SUNKEN if active == "设置" else "transparent")
+        self.nav_buttons["设置"].configure(fg_color="transparent")
 
     def _sync_drawer_nav(self):
         self._set_nav_active("日志" if self.drawer.is_open else "设置" if self._settings_open else "工作台")
@@ -1488,19 +1411,18 @@ class ModernLootTableGUI:
         self._set_nav_active("设置")
         try:
             self.drawer.close()
-            self.advanced_drawer.close()
             self.inventory_drawer.close()
         except Exception:
             pass
         width = self._page_width()
         self.settings_page.place(x=width, y=0, relwidth=1, relheight=1)
+        set_subtree_focusable(self.settings_page, True)
         self.settings_page.lift()
         self._animate_page(0)
         self._publish_ui_probe()
 
     def show_workbench(self):
         self.drawer.close()
-        self.advanced_drawer.close()
         self.inventory_drawer.close()
         self._set_nav_active("工作台")
         if not self._settings_open:
@@ -1531,23 +1453,10 @@ class ModernLootTableGUI:
             if i < steps:
                 self.root.after(14, lambda: tick(i + 1))
             elif close:
+                set_subtree_focusable(self.settings_page, False)
                 self.settings_page.place_forget()
 
         tick()
-
-    def _settings_row(self, parent, label_text: str):
-        """One form row: fixed-width label on the left, control right after it.
-
-        Using a horizontal row (instead of a two-column grid) keeps controls
-        anchored next to their label even when the panel is very wide.
-        """
-        row = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
-        row.pack(fill="x", pady=3)
-        ctk.CTkLabel(
-            row, text=label_text, anchor="w", width=112, height=20,
-            font=self.fonts.font(13, "bold", cjk=True), text_color=Palette.INK_SOFT,
-        ).pack(side="left")
-        return row
 
     def _build_settings_page(self):
         self.settings_page = ctk.CTkFrame(self.page_host, fg_color=Palette.PAGE, corner_radius=0)
@@ -1555,7 +1464,8 @@ class ModernLootTableGUI:
         self.settings_page.grid_rowconfigure(1, weight=1)
 
         header = ctk.CTkFrame(self.settings_page, fg_color="transparent", corner_radius=0)
-        header.grid(row=0, column=0, sticky="ew", padx=(36, 22), pady=(22, 12))
+        self.settings_header = header
+        header.grid(row=0, column=0, sticky="ew", padx=(68, 22), pady=(22, 12))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
             header, text="设置", anchor="w", height=32,
@@ -1577,7 +1487,7 @@ class ModernLootTableGUI:
             scrollbar_button_color=Palette.HAIRLINE_STRONG,
             scrollbar_button_hover_color=Palette.MUTED,
         )
-        scroll.grid(row=1, column=0, sticky="nsew", padx=(4, 22), pady=(0, 12))
+        scroll.grid(row=1, column=0, sticky="nsew", padx=(36, 22), pady=(0, 12))
         scroll.grid_columnconfigure(0, weight=3, minsize=520)
         scroll.grid_columnconfigure(1, weight=2, minsize=360)
         self.settings_scroll = scroll
@@ -1641,11 +1551,11 @@ class ModernLootTableGUI:
         field = ctk.CTkFrame(row, fg_color="transparent", corner_radius=0)
         field.pack(side="left", fill="x", expand=True)
         field.grid_columnconfigure(0, weight=1)
-        self.settings_blacklist_entry = ctk.CTkEntry(
+        self.settings_blacklist_entry = focusable_input(ctk.CTkEntry(
             field, textvariable=self.blacklist_file_var, height=34,
             font=self.fonts.font(FS_MICRO, mono=True), fg_color=Palette.SURFACE_ALT,
             border_width=0, corner_radius=RADIUS_SM, text_color=Palette.INK_SOFT,
-        )
+        ))
         self.settings_blacklist_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         ctk.CTkButton(
             field, text="浏览", width=58, height=34, font=self.fonts.font(FS_MICRO, cjk=True),
@@ -1666,7 +1576,7 @@ class ModernLootTableGUI:
             caption=f"v{self.app_version} · Pulses0 Studio · 全部在本机运行",
         ).grid(row=0, column=0, sticky="ew", pady=(0, 10))
         ctk.CTkLabel(
-            inner, text=self.runtime_path, anchor="w", height=20,
+            inner, text=self.workspace_root or self.runtime_path, anchor="w", height=20,
             font=self.fonts.font(FS_MICRO, mono=True), text_color=Palette.MUTED,
         ).grid(row=1, column=0, sticky="w")
         actions = ctk.CTkFrame(inner, fg_color="transparent", corner_radius=0)
@@ -1683,8 +1593,11 @@ class ModernLootTableGUI:
         ).pack(side="left", padx=(8, 0))
 
         self._layout_settings_cards()
-        self.settings_page.bind("<Configure>",
-                                lambda event: self._layout_settings_cards(event.width), add="+")
+        self.settings_page.bind(
+            "<Configure>",
+            lambda event: self._layout_settings_cards(
+                round(event.width / self.settings_page._get_widget_scaling())),
+            add="+")
         self.settings_status = self._label(
             self.settings_page, "", FS_MICRO, mono=False, cjk=True, color=Palette.MUTED,
         )
@@ -1914,7 +1827,6 @@ class ModernLootTableGUI:
         if getattr(self, "_settings_open", False):
             self.show_workbench()
         try:
-            self.advanced_drawer.close()
             self.inventory_drawer.close()
         except Exception:
             pass
@@ -1923,22 +1835,11 @@ class ModernLootTableGUI:
         self.console_tabs.set("日志")
         self._switch_console_tab("日志")
 
-    def open_advanced(self):
-        if getattr(self, "_settings_open", False):
-            self.show_workbench()
-        try:
-            self.drawer.close()
-            self.inventory_drawer.close()
-        except Exception:
-            pass
-        self.advanced_drawer.open()
-
     def open_inventory(self):
         if getattr(self, "_settings_open", False):
             self.show_workbench()
         try:
             self.drawer.close()
-            self.advanced_drawer.close()
         except Exception:
             pass
         self._refresh_inventory()
@@ -2349,4 +2250,5 @@ class ModernLootTableGUI:
             "4. 点击“开始生成”。控制台会显示完整日志与问题。\n\n"
             "快捷键：Ctrl+Enter 开始，Ctrl+L 打开控制台，Ctrl+S 保存草稿。"
         )
-        self._ask_yes_no("快速指南", text, yes="知道了", no="关闭")
+        dialog = ChoiceDialog(self.root, self.fonts, "怎么用", text, yes="知道了", no="", width=520)
+        self.root.wait_window(dialog)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import customtkinter as ctk
 
+from .shadow import _blend
 from .theme import Palette
 
 
@@ -21,7 +22,9 @@ class Icon(ctk.CTkImage):
         self._zoom = zoom
 
     def create_scaled_photo_image(self, widget_scaling, appearance_mode):
-        factor = Fraction(self._zoom * widget_scaling).limit_denominator(6)
+        # Snap to whole multiples: a 5:2 factor turns a 16px sprite into 40px with
+        # alternating 2/3px blocks, i.e. the pixel grid stops being a grid.
+        factor = Fraction(max(1, round(self._zoom * widget_scaling)))
         if factor not in self._cache:
             scaled = self._light_image.zoom(factor.numerator)
             self._cache[factor] = scaled.subsample(factor.denominator)
@@ -42,7 +45,7 @@ class Artwork:
 
     def __call__(self, name):
         if name not in self.cache:
-            zoom = 2 if name in ("guns", "types", "attachments", "melee") else 1
+            zoom = 1
             self.cache[name] = Icon(self.root, self.path(name), zoom)
         return self.cache[name]
 
@@ -62,14 +65,16 @@ class Toggle(ctk.CTkFrame):
             control.bind("<Button-1>", self.toggle)
         tk.Frame.configure(self, takefocus=1)
         tk.Frame.bind(self, "<space>", self.toggle)
-        tk.Frame.bind(self, "<FocusIn>", lambda _: self.configure(border_width=2, border_color=Palette.INK))
+        tk.Frame.bind(self, "<FocusIn>", lambda _: self.configure(border_width=2, border_color=Palette.FOCUS))
         tk.Frame.bind(self, "<FocusOut>", lambda _: self.configure(border_width=0))
 
     def _draw_switch(self, *_):
         checked = self.variable.get()
         color = Palette.ACCENT if checked else Palette.SWITCH_OFF
         if not self.enabled:
-            color = Palette.ACCENT if checked else Palette.HAIRLINE_STRONG
+            # a disabled ON switch keeps a 40% accent tint: same hue, clearly
+            # not interactive, and it no longer reads as "on and clickable"
+            color = _blend(Palette.SURFACE, Palette.ACCENT, 0.38) if checked else Palette.SURFACE_SUNKEN
         self.configure(fg_color=color)
         self.thumb.place(relx=.70 if checked else .30, rely=.5, anchor="center")
 
@@ -144,13 +149,17 @@ class StatusPanel(tk.Canvas):
             return super().configure(cnf, **kwargs)
 
     def _fit_caption(self):
-        # Leave the detailed part of the sky clear, even in a narrow window.
+        """One fixed headline size; the caption may use the full text column.
+
+        The old version divided 42% of the panel by the character count, so the
+        headline shrank from 27px to 18px when the message got longer and the
+        explanatory sentence was always ellipsized.
+        """
         width, _, scale = self._size
         if not width:
             return
-        available = round(width * .42 - 25 * scale)
-        cells = max(1, len(self.cget("text")))
-        size = max(round(18 * scale), min(round(27 * scale), available // cells))
+        size = round(22 * scale)
+        available = max(120, width - 2 * round(25 * scale))
         self.itemconfigure(self._title, font=(self.fonts.cjk, -size, "bold"))
         text = self._package_text
         if text:

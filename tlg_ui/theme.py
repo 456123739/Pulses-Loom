@@ -44,6 +44,7 @@ class Palette:
     ACCENT_HOVER = "#D24E1B"
     ACTION = "#C74311"
     ACTION_HOVER = "#A83A0C"
+    ON_ACTION = "#FFFFFF"
     ACTIVE = "#CE4617"
     SIGNAL = "#C74311"
     SIGNAL_HOVER = "#A83A0C"
@@ -84,7 +85,7 @@ class Palette:
     SCENE_EDGE = "#DCD4C9"
 
     # Switches / focus
-    SWITCH_OFF = "#C9CAC5"
+    SWITCH_OFF = "#929390"
     FOCUS = "#21211F"
 
 
@@ -97,7 +98,8 @@ PALETTES = {
         "MUTED": "#6D6D68", "MUTED_LIGHT": "#72726C",
         "HAIRLINE": "#E5E5E1", "HAIRLINE_STRONG": "#DCDED9",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
-        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
+        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ON_ACTION": "#FFFFFF",
+        "ACTIVE": "#CE4617",
         "SIGNAL": "#C74311", "SIGNAL_HOVER": "#A83A0C", "SIGNAL_SOFT": "#FFF2E9",
         "INFO": "#315B63", "INFO_SOFT": "#E7EFF0",
         "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#E8F0EA",
@@ -109,7 +111,7 @@ PALETTES = {
         "SHADOW_3": "#E5DFD4", "SHADOW_INK": "#2E2A22", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#21211F", "SCENE_DETAIL": "#544E49", "SCENE_MUTED": "#69615A",
         "SCENE_TRACK": "#E8E2D9", "SCENE_RULE": "#E6DFD5", "SCENE_EDGE": "#DCD4C9",
-        "SWITCH_OFF": "#C9CAC5", "FOCUS": "#21211F",
+        "SWITCH_OFF": "#929390", "FOCUS": "#21211F",
     },
     # Cool mist: graphite and steel, same accent so the product stays one thing.
     "frost": {
@@ -119,7 +121,8 @@ PALETTES = {
         "MUTED": "#626A74", "MUTED_LIGHT": "#6E7680",
         "HAIRLINE": "#DFE4EB", "HAIRLINE_STRONG": "#C5CCD6",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
-        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
+        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ON_ACTION": "#FFFFFF",
+        "ACTIVE": "#CE4617",
         "SIGNAL": "#C74311", "SIGNAL_HOVER": "#A83A0C", "SIGNAL_SOFT": "#FFF2E9",
         "INFO": "#2B6F8E", "INFO_SOFT": "#E8F1F6",
         "SUCCESS": "#3D7460", "SUCCESS_SOFT": "#EAF1EE",
@@ -131,7 +134,7 @@ PALETTES = {
         "SHADOW_3": "#E1E6EC", "SHADOW_INK": "#1E2A33", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#171A1F", "SCENE_DETAIL": "#49525C", "SCENE_MUTED": "#5F6974",
         "SCENE_TRACK": "#E1E7EF", "SCENE_RULE": "#DFE5EE", "SCENE_EDGE": "#D5DCE6",
-        "SWITCH_OFF": "#C2C9D3", "FOCUS": "#171A1F",
+        "SWITCH_OFF": "#929390", "FOCUS": "#171A1F",
     },
     # Celadon glaze: pale green paper, deep green ink.
     "celadon": {
@@ -141,7 +144,8 @@ PALETTES = {
         "MUTED": "#5F6B64", "MUTED_LIGHT": "#6C786F",
         "HAIRLINE": "#DEE5DA", "HAIRLINE_STRONG": "#C4CEC1",
         "ACCENT": "#EB5E28", "ACCENT_HOVER": "#D24E1B",
-        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ACTIVE": "#CE4617",
+        "ACTION": "#C74311", "ACTION_HOVER": "#A83A0C", "ON_ACTION": "#FFFFFF",
+        "ACTIVE": "#CE4617",
         "SIGNAL": "#C74311", "SIGNAL_HOVER": "#A83A0C", "SIGNAL_SOFT": "#FFF2E9",
         "INFO": "#4B6E68", "INFO_SOFT": "#EAF1EF",
         "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#EAF1EC",
@@ -153,7 +157,7 @@ PALETTES = {
         "SHADOW_3": "#E0E6DD", "SHADOW_INK": "#232E27", "HIGHLIGHT": "#FFFFFF",
         "SCENE_INK": "#1B2420", "SCENE_DETAIL": "#46524B", "SCENE_MUTED": "#5D6961",
         "SCENE_TRACK": "#DFE7DB", "SCENE_RULE": "#DDE5D9", "SCENE_EDGE": "#D3DCD0",
-        "SWITCH_OFF": "#C1CBC0", "FOCUS": "#1B2420",
+        "SWITCH_OFF": "#929390", "FOCUS": "#1B2420",
     },
     # Night: warm black page, paper-bright ink, the same orange lifted for contrast.
     "midnight": {
@@ -163,7 +167,8 @@ PALETTES = {
         "MUTED": "#9A968C", "MUTED_LIGHT": "#8C897F",
         "HAIRLINE": "#2E2F2C", "HAIRLINE_STRONG": "#474540",
         "ACCENT": "#FF895B", "ACCENT_HOVER": "#FFA07A",
-        "ACTION": "#D24713", "ACTION_HOVER": "#E85C24", "ACTIVE": "#FF895B",
+        "ACTION": "#C2410F", "ACTION_HOVER": "#B23C0D", "ON_ACTION": "#FFF3EC",
+        "ACTIVE": "#FF895B",
         "SIGNAL": "#FF895B", "SIGNAL_HOVER": "#FFA07A", "SIGNAL_SOFT": "#2E211B",
         "INFO": "#8FB3C4", "INFO_SOFT": "#1A262C",
         "SUCCESS": "#8FBF9E", "SUCCESS_SOFT": "#1A2620",
@@ -175,7 +180,7 @@ PALETTES = {
         "SHADOW_3": "#161716", "SHADOW_INK": "#000000", "HIGHLIGHT": "#3A3833",
         "SCENE_INK": "#F7F9FF", "SCENE_DETAIL": "#D8DEEE", "SCENE_MUTED": "#BDC6DB",
         "SCENE_TRACK": "#41495E", "SCENE_RULE": "#373E51", "SCENE_EDGE": "#30374B",
-        "SWITCH_OFF": "#62635F", "FOCUS": "#F2F0EA",
+        "SWITCH_OFF": "#7E7F7A", "FOCUS": "#F2F0EA",
     },
 }
 
@@ -271,7 +276,7 @@ def flat_button_kwargs(kind="primary"):
     if kind == "signal":
         return dict(
             fg_color=Palette.ACTION, hover_color=Palette.ACTION_HOVER,
-            text_color=Palette.SURFACE, border_width=0, corner_radius=RADIUS_SM,
+            text_color=Palette.ON_ACTION, border_width=0, corner_radius=RADIUS_SM,
         )
     if kind == "secondary":
         return dict(
