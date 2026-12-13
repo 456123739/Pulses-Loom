@@ -109,13 +109,30 @@ def main():
     for rel in only6:
         if not rel.endswith('dmr.json'):
             problems.append(f'v6 多出文件: {rel}')
+    # Deliberate divergence: v6 drops guns whose index entry has no usable type
+    # (they cannot produce a type table and are not real pack guns). v5 kept
+    # them, so remove exactly those rows from the v5 side before comparing.
+    skipped = set(data6.get('no_type_guns', []) or [])
+    skipped_rows = [f"GunId:'{sid}'" for sid in skipped]
     for rel in sorted(set(out5) & set(out6)):
+        if skipped_rows:
+            out5[rel] = dict(out5[rel], entries=[
+                entry for entry in out5[rel]['entries']
+                if not any(row in entry for row in skipped_rows)
+            ])
         if out5[rel]['rolls'] != out6[rel]['rolls']:
             problems.append(f'{rel} rolls 不同: {out5[rel]["rolls"]} vs {out6[rel]["rolls"]}')
         if out5[rel]['entries'] != out6[rel]['entries']:
             missing = set(out5[rel]['entries']) - set(out6[rel]['entries'])
             extra = set(out6[rel]['entries']) - set(out5[rel]['entries'])
             problems.append(f'{rel} 条目不同: 少 {sorted(missing)[:3]} 多 {sorted(extra)[:3]}')
+
+    # The exclusion has to be real: a skipped gun must not appear anywhere.
+    for sid in skipped:
+        needle = f"GunId:'{sid}'"
+        for rel, payload in out6.items():
+            if any(needle in entry for entry in payload['entries']):
+                problems.append(f'类型缺失的枪械仍被写入 {rel}: {sid}')
 
     # 检查 dmr 是否被正确归类
     dmr_entries = out6.get('Save/datapacks/DP/data/firearms_loot_expansion/loot_tables/dmr.json', {}).get('entries', [])

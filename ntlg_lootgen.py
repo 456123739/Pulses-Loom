@@ -356,7 +356,7 @@ def load_index_files_from_folder(folder_path):
                 if count > 0:
                     stats_message += f"\n  {gun_type}: {count} 个"
         if no_type_guns:
-            stats_message += f"\n  无有效类型: {len(no_type_guns)} 个"
+            stats_message += f"\n  已跳过（类型缺失，不进入战利品表）: {len(no_type_guns)} 个"
         return index_gun_types, no_type_guns, stats_message
     except Exception as e:
         return {}, [], f"加载index文件时发生错误: {e}"
@@ -444,7 +444,7 @@ def _describe_index(scanned, index_gun_types, no_type_guns, folder_basename):
             if count > 0:
                 message += f"\n  {gun_type}: {count} 个"
     if no_type_guns:
-        message += f"\n  无有效类型: {len(no_type_guns)} 个"
+        message += f"\n  已跳过（类型缺失）: {len(no_type_guns)} 个"
     return message
 
 
@@ -472,7 +472,7 @@ def process_scanned_data(scanned, blacklist_entries, folder_name, folder_path=No
             gun_type = TYPE_MAPPING.get(str(raw_type).lower(), str(raw_type).lower())
             if gun_type not in GUN_TYPES:
                 gun_type = None
-        if gun_type is None:
+        if gun_type is None and full_gun_id not in no_type_guns:
             no_type_guns.append(full_gun_id)
         index_gun_types[namespace][full_gun_id] = gun_type
 
@@ -496,7 +496,22 @@ def process_scanned_data(scanned, blacklist_entries, folder_name, folder_path=No
                     missing_texture_guns.append(full_gun_id)
                     continue
             if gun_type is None and namespace_inner in index_gun_types:
-                no_type_guns.append(full_gun_id)
+                # A gun whose index entry has no usable type cannot produce a
+                # meaningful type table, and it is not a real gun in the pack's
+                # loot pool. Skip it before the expensive ammo/fire-mode scans.
+                if full_gun_id not in no_type_guns:
+                    no_type_guns.append(full_gun_id)
+                error_entries.append({
+                    'gun_id': full_gun_id,
+                    'error_type': ['类型数据缺失'],
+                    'ammo_missing': False,
+                    'ammo_error': False,
+                    'fire_mode_error': False,
+                    'fire_mode': None,
+                    'final_ammo': 0,
+                    'gun_type': None,
+                })
+                continue
             ammo_amount, ammo_error = extract_ammo_data_from_content(content or '')
             fire_mode, fire_mode_error = determine_fire_mode(content or '')
             if ammo_error and ammo_amount == 0:
@@ -520,8 +535,6 @@ def process_scanned_data(scanned, blacklist_entries, folder_name, folder_path=No
                     error_info['error_type'].append('弹药数异常')
                 if fire_mode_error:
                     error_info['error_type'].append('开火模式检测失败')
-                if gun_type is None and namespace_inner in index_gun_types:
-                    error_info['error_type'].append('类型数据缺失')
                 error_entries.append(error_info)
 
     # ---- melee ----
