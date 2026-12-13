@@ -12,10 +12,12 @@ import tkinter.font as tkfont
 
 class Palette:
     # Canvas / surfaces
-    BG = "#F2F0EA"
-    SURFACE = "#FBFAF6"
-    SURFACE_ALT = "#F7F4ED"
-    SURFACE_SUNKEN = "#ECE8DF"
+    BG = "#F1F0EC"
+    SURFACE = "#FFFFFF"
+    SURFACE_ALT = "#F4F3EF"
+    SURFACE_SUNKEN = "#E9E7E1"
+    SURFACE_SOFT = "#FAF9F6"
+    DIVIDER = "#E5E3DC"
 
     # Ink
     INK = "#20221E"
@@ -25,8 +27,8 @@ class Palette:
     MUTED_LIGHT = "#A4A69C"
 
     # Lines
-    HAIRLINE = "#DED9CE"
-    HAIRLINE_STRONG = "#C8C2B6"
+    HAIRLINE = "#E2E0D9"
+    HAIRLINE_STRONG = "#CFCCC4"
 
     # Signal colours
     SIGNAL = "#A74432"
@@ -50,76 +52,87 @@ class Palette:
     CONSOLE_LINE = "#D8D1C4"
 
     # Raised surfaces (ink-wash paper / cool alloy / celadon glaze)
-    SHADOW = "#D9D3C6"
-    SHADOW_1 = "#D4CCBE"
-    SHADOW_2 = "#DDD6C8"
-    SHADOW_3 = "#E5DFD4"
+    SHADOW = "#D9D6CE"
+    SHADOW_1 = "#D4D1C8"
+    SHADOW_2 = "#DDDAD2"
+    SHADOW_3 = "#E5E2DB"
+    SHADOW_INK = "#2E2A22"
     HIGHLIGHT = "#FFFFFF"
 
 
 PALETTES = {
     # Warm rice paper, charcoal ink, vermilion seal. The default.
     "ink": {
-        "BG": "#F2F0EA", "SURFACE": "#FBFAF6", "SURFACE_ALT": "#F7F4ED",
-        "SURFACE_SUNKEN": "#ECE8DF", "INK": "#20221E", "INK_HOVER": "#34362F", "INK_SOFT": "#4D5049",
-        "MUTED": "#5F6259", "MUTED_LIGHT": "#85887E",
-        "HAIRLINE": "#DED9CE", "HAIRLINE_STRONG": "#C8C2B6",
-        "SIGNAL": "#A74432", "SIGNAL_HOVER": "#873427", "SIGNAL_SOFT": "#F5E8E3",
-        "INFO": "#315B63", "INFO_SOFT": "#E7EFF0",
-        "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#E8F0EA",
-        "WARNING": "#93602F", "WARNING_SOFT": "#F4EBDD",
-        "DANGER": "#9E3B32", "DANGER_HOVER": "#FEE4E2", "DANGER_SOFT": "#F5E5E2",
-        "CONSOLE": "#F4F1EA", "CONSOLE_ALT": "#ECE8DF",
-        "CONSOLE_TEXT": "#3F423C", "CONSOLE_MUTED": "#5F6259",
-        "CONSOLE_LINE": "#D8D1C4", "SHADOW": "#D9D3C6", "SHADOW_1": "#CEC5B6", "SHADOW_2": "#D8D0C1", "SHADOW_3": "#E2DCCF", "HIGHLIGHT": "#FFFFFF",
+        "BG": "#F1F0EC", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F4F3EF",
+        "SURFACE_SUNKEN": "#E9E7E1", "SURFACE_SOFT": "#FAF9F6", "DIVIDER": "#E5E3DC",
+        "INK": "#1F1F1D", "INK_HOVER": "#33332F", "INK_SOFT": "#4A4A45",
+        "MUTED": "#6B6A63", "MUTED_LIGHT": "#8E8C84",
+        "HAIRLINE": "#E2E0D9", "HAIRLINE_STRONG": "#CFCCC4",
+        "SIGNAL": "#A74432", "SIGNAL_HOVER": "#88362A", "SIGNAL_SOFT": "#F6E9E5",
+        "INFO": "#315B63", "INFO_SOFT": "#E9EFF0",
+        "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#EAF0EB",
+        "WARNING": "#8C5D2E", "WARNING_SOFT": "#F5EEE1",
+        "DANGER": "#9E3B32", "DANGER_HOVER": "#FBE6E3", "DANGER_SOFT": "#F7E8E5",
+        "CONSOLE": "#FAF9F6", "CONSOLE_ALT": "#F1F0EB",
+        "CONSOLE_TEXT": "#3A3A35", "CONSOLE_MUTED": "#6B6A63",
+        "CONSOLE_LINE": "#DEDCD4",
+        "SHADOW": "#D9D6CE", "SHADOW_1": "#D4D1C8", "SHADOW_2": "#DDDAD2",
+        "SHADOW_3": "#E5E2DB", "SHADOW_INK": "#2E2A22", "HIGHLIGHT": "#FFFFFF",
     },
     # Cool mist, graphite and steel blue. More instrument-panel than paper.
     "frost": {
-        "BG": "#EEF1F4", "SURFACE": "#F9FBFD", "SURFACE_ALT": "#F2F6FA",
-        "SURFACE_SUNKEN": "#E3E9F0", "INK": "#16202B", "INK_HOVER": "#263644", "INK_SOFT": "#3E4C5A",
-        "MUTED": "#5F6F7E", "MUTED_LIGHT": "#81909F",
-        "HAIRLINE": "#D3DDE6", "HAIRLINE_STRONG": "#B9C7D4",
-        "SIGNAL": "#2F6F8F", "SIGNAL_HOVER": "#245A74", "SIGNAL_SOFT": "#E3EFF5",
-        "INFO": "#2B6F8E", "INFO_SOFT": "#E6F1F7",
-        "SUCCESS": "#3D7460", "SUCCESS_SOFT": "#E8F2EE",
-        "WARNING": "#9A6A2E", "WARNING_SOFT": "#F6EEDF",
-        "DANGER": "#A94C46", "DANGER_HOVER": "#FEE4E2", "DANGER_SOFT": "#F7E7E5",
-        "CONSOLE": "#F4F8FB", "CONSOLE_ALT": "#E8EFF5",
-        "CONSOLE_TEXT": "#33414E", "CONSOLE_MUTED": "#5F6F7E",
-        "CONSOLE_LINE": "#CAD6E1", "SHADOW": "#CCD7E1", "SHADOW_1": "#BCCDDB", "SHADOW_2": "#C9D8E5", "SHADOW_3": "#D6E2ED", "HIGHLIGHT": "#FFFFFF",
+        "BG": "#F2F4F7", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F5F7FA",
+        "SURFACE_SUNKEN": "#E7EBF1", "SURFACE_SOFT": "#FAFBFD", "DIVIDER": "#E3E8EE",
+        "INK": "#171A1F", "INK_HOVER": "#2A2F36", "INK_SOFT": "#40464E",
+        "MUTED": "#626A74", "MUTED_LIGHT": "#8A929C",
+        "HAIRLINE": "#DFE4EB", "HAIRLINE_STRONG": "#C5CCD6",
+        "SIGNAL": "#2F6F8F", "SIGNAL_HOVER": "#255B75", "SIGNAL_SOFT": "#E7F0F5",
+        "INFO": "#2B6F8E", "INFO_SOFT": "#E8F1F6",
+        "SUCCESS": "#3D7460", "SUCCESS_SOFT": "#EAF1EE",
+        "WARNING": "#8E642F", "WARNING_SOFT": "#F5EFE3",
+        "DANGER": "#A94C46", "DANGER_HOVER": "#FBE7E5", "DANGER_SOFT": "#F8E9E7",
+        "CONSOLE": "#FAFBFD", "CONSOLE_ALT": "#F0F3F7",
+        "CONSOLE_TEXT": "#313A44", "CONSOLE_MUTED": "#626A74",
+        "CONSOLE_LINE": "#DCE2E9",
+        "SHADOW": "#D6DCE4", "SHADOW_1": "#CFD6DF", "SHADOW_2": "#D8DEE6",
+        "SHADOW_3": "#E1E6EC", "SHADOW_INK": "#1E2A33", "HIGHLIGHT": "#FFFFFF",
     },
     # Pale celadon glaze, deep green ink, restrained bronze.
     "celadon": {
-        "BG": "#EEF2EC", "SURFACE": "#F9FBF6", "SURFACE_ALT": "#F0F5ED",
-        "SURFACE_SUNKEN": "#E1E9DD", "INK": "#1B2B27", "INK_HOVER": "#2E4038", "INK_SOFT": "#42534D",
-        "MUTED": "#5F7268", "MUTED_LIGHT": "#82958A",
-        "HAIRLINE": "#D2DED4", "HAIRLINE_STRONG": "#B8C9BE",
-        "SIGNAL": "#7A5A3A", "SIGNAL_HOVER": "#64462E", "SIGNAL_SOFT": "#F0E8DF",
-        "INFO": "#4B6E68", "INFO_SOFT": "#E8F0ED",
-        "SUCCESS": "#4A735A", "SUCCESS_SOFT": "#E9F2EC",
-        "WARNING": "#946A36", "WARNING_SOFT": "#F4EDE1",
-        "DANGER": "#9A4A45", "DANGER_HOVER": "#FEE4E2", "DANGER_SOFT": "#F4E7E4",
-        "CONSOLE": "#F3F8F1", "CONSOLE_ALT": "#E5EEE2",
-        "CONSOLE_TEXT": "#33453C", "CONSOLE_MUTED": "#5F7268",
-        "CONSOLE_LINE": "#C9D8CC", "SHADOW": "#D0DDD4", "SHADOW_1": "#BCCFC2", "SHADOW_2": "#CAD9CE", "SHADOW_3": "#D8E4DA", "HIGHLIGHT": "#FFFFFF",
+        "BG": "#F1F4F0", "SURFACE": "#FFFFFF", "SURFACE_ALT": "#F4F7F3",
+        "SURFACE_SUNKEN": "#E6ECE3", "SURFACE_SOFT": "#F9FBF8", "DIVIDER": "#E2E8DE",
+        "INK": "#1B2420", "INK_HOVER": "#2F3A34", "INK_SOFT": "#414D47",
+        "MUTED": "#5F6B64", "MUTED_LIGHT": "#88948C",
+        "HAIRLINE": "#DEE5DA", "HAIRLINE_STRONG": "#C4CEC1",
+        "SIGNAL": "#3F6B54", "SIGNAL_HOVER": "#335846", "SIGNAL_SOFT": "#EAF1EC",
+        "INFO": "#4B6E68", "INFO_SOFT": "#EAF1EF",
+        "SUCCESS": "#3F6B54", "SUCCESS_SOFT": "#EAF1EC",
+        "WARNING": "#8A6432", "WARNING_SOFT": "#F4EEE2",
+        "DANGER": "#96463F", "DANGER_HOVER": "#FAE7E4", "DANGER_SOFT": "#F7E9E6",
+        "CONSOLE": "#F9FBF8", "CONSOLE_ALT": "#EFF3ED",
+        "CONSOLE_TEXT": "#313B35", "CONSOLE_MUTED": "#5F6B64",
+        "CONSOLE_LINE": "#D9E1D5",
+        "SHADOW": "#D5DCD2", "SHADOW_1": "#CED6CB", "SHADOW_2": "#D7DED4",
+        "SHADOW_3": "#E0E6DD", "SHADOW_INK": "#232E27", "HIGHLIGHT": "#FFFFFF",
     },
     # Deep cool navy, ice-blue instrument light. The night half of the
     # day/night pair; deliberately not pure black.
     "midnight": {
-        "BG": "#101820", "SURFACE": "#182530", "SURFACE_ALT": "#1E2D3A",
-        "SURFACE_SUNKEN": "#0C131A", "INK": "#E6F0F7", "INK_HOVER": "#F2F8FC",
-        "INK_SOFT": "#C3D4E1", "MUTED": "#93A8B7", "MUTED_LIGHT": "#718696",
-        "HAIRLINE": "#293B49", "HAIRLINE_STRONG": "#3C5364",
-        "SIGNAL": "#7FB7D9", "SIGNAL_HOVER": "#A4D2EC", "SIGNAL_SOFT": "#1B3444",
-        "INFO": "#7EC7DA", "INFO_SOFT": "#112D38",
-        "SUCCESS": "#7AC6A3", "SUCCESS_SOFT": "#133026",
-        "WARNING": "#D8B56B", "WARNING_SOFT": "#312A1A",
-        "DANGER": "#E18B86", "DANGER_HOVER": "#7A3331", "DANGER_SOFT": "#351D20",
-        "CONSOLE": "#0D171F", "CONSOLE_ALT": "#14232E",
-        "CONSOLE_TEXT": "#D6E5EF", "CONSOLE_MUTED": "#93A8B7",
-        "CONSOLE_LINE": "#293B49",
-        "SHADOW": "#090F14", "SHADOW_1": "#0B131A", "SHADOW_2": "#0F1A23",
-        "SHADOW_3": "#14232E", "HIGHLIGHT": "#3C5364",
+        "BG": "#141312", "SURFACE": "#1F1D1B", "SURFACE_ALT": "#262320",
+        "SURFACE_SUNKEN": "#100F0E", "SURFACE_SOFT": "#1B1917", "DIVIDER": "#302C28",
+        "INK": "#F2EDE4", "INK_HOVER": "#FFFFFF", "INK_SOFT": "#CFC7BB",
+        "MUTED": "#9A9186", "MUTED_LIGHT": "#766E64",
+        "HAIRLINE": "#302C28", "HAIRLINE_STRONG": "#463F38",
+        "SIGNAL": "#C9704E", "SIGNAL_HOVER": "#DC8560", "SIGNAL_SOFT": "#2E211B",
+        "INFO": "#8FB3C4", "INFO_SOFT": "#1A262C",
+        "SUCCESS": "#8FBF9E", "SUCCESS_SOFT": "#1A2620",
+        "WARNING": "#D8B56B", "WARNING_SOFT": "#2B2418",
+        "DANGER": "#E08B84", "DANGER_HOVER": "#6E3330", "DANGER_SOFT": "#2E1D1C",
+        "CONSOLE": "#191716", "CONSOLE_ALT": "#211E1B",
+        "CONSOLE_TEXT": "#E8E2D8", "CONSOLE_MUTED": "#9A9186",
+        "CONSOLE_LINE": "#302C28",
+        "SHADOW": "#0B0A09", "SHADOW_1": "#0D0C0B", "SHADOW_2": "#110F0E",
+        "SHADOW_3": "#161413", "SHADOW_INK": "#000000", "HIGHLIGHT": "#3A342E",
     },
 }
 
@@ -173,9 +186,19 @@ class TypeBook:
 
 # 4/8 rhythm
 S1, S2, S3, S4, S5, S6 = 4, 8, 12, 16, 24, 32
-RADIUS_SM = 4
+RADIUS_SM = 6      # controls, inputs, buttons
 RADIUS_MD = 8
-RADIUS_LG = 12
+RADIUS_LG = 10     # panels and cards
+RADIUS_CARD = 10
+RADIUS_PILL = 999
+
+# One type scale; nothing below 11px is allowed in the UI.
+FS_MICRO = 11
+FS_BODY = 12
+FS_ROW = 13
+FS_HEADING = 15
+FS_TITLE = 20
+FS_DISPLAY = 24
 
 
 def flat_button_kwargs(kind="primary"):
@@ -193,8 +216,7 @@ def flat_button_kwargs(kind="primary"):
             fg_color=Palette.SIGNAL,
             hover_color=Palette.SIGNAL_HOVER,
             text_color=Palette.SURFACE,
-            border_width=1,
-            border_color=Palette.SIGNAL_HOVER,
+            border_width=0,
             corner_radius=RADIUS_SM,
         )
     if kind == "secondary":

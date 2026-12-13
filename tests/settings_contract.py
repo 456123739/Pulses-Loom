@@ -37,10 +37,13 @@ def main() -> int:
         assert loaded["blacklist_path"] == "/tmp/blacklist.txt", loaded
         assert store.resolve_theme({"theme_mode": "dark"}) == "midnight"
         assert store.resolve_theme({"theme_mode": "light", "light_palette": "frost"}) == "frost"
+        # v1.3 warm-black night + neutral paper day (no more tinted "kraft" BG)
         apply_theme("midnight")
-        assert Palette.BG == "#101820", Palette.BG
+        assert Palette.BG == "#141312", Palette.BG
+        assert Palette.SURFACE == "#1F1D1B", Palette.SURFACE
         apply_theme("ink")
-        assert Palette.BG == "#F2F0EA", Palette.BG
+        assert Palette.BG == "#F1F0EC", Palette.BG
+        assert Palette.SURFACE == "#FFFFFF", Palette.SURFACE
         print("settings contract PASS")
         return 0
     finally:
