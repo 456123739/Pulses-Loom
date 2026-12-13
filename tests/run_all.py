@@ -1,7 +1,7 @@
 """Pulses Loom verification entry point.
 
 Runs the characterization suite, duplicate regression and semantic baseline.
-GUI checks run when a DISPLAY is available; otherwise they are explicitly skipped.
+GUI checks run on Windows or when a DISPLAY is available.
 No third-party packages are required.
 """
 from __future__ import annotations
@@ -10,6 +10,7 @@ import ast
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,7 +19,10 @@ PY = sys.executable
 
 def run(name: str, cmd: list[str], env: dict | None = None, required: bool = True) -> bool:
     print(f"\n=== {name} ===")
-    completed = subprocess.run(cmd, cwd=ROOT, env=env, text=True, capture_output=True)
+    with tempfile.TemporaryDirectory(prefix="loom-test-settings-") as config:
+        child_env = dict(env or os.environ, PYTHONUTF8="1",
+                         PULSES_LOOM_SETTINGS=str(Path(config) / "settings.json"))
+        completed = subprocess.run(cmd, cwd=ROOT, env=child_env, encoding="utf-8", capture_output=True)
     if completed.stdout.strip():
         print(completed.stdout.strip())
     if completed.stderr.strip():
@@ -50,6 +54,9 @@ def syntax_check() -> bool:
 
 def display_env() -> dict | None:
     env = os.environ.copy()
+    if sys.platform == "win32":
+        env.setdefault("DISPLAY", "win32")
+        return env
     if env.get("DISPLAY"):
         return env
     # The workspace commonly has a shared Xvfb on :99.
@@ -66,6 +73,7 @@ def main() -> int:
     results.append(("baseline", run("semantic baseline", [PY, "tests/baseline/check_baseline.py"])))
     results.append(("domain", run("domain contract", [PY, "tests/domain_contract.py"])))
     results.append(("settings", run("settings contract", [PY, "tests/settings_contract.py"])))
+    results.append(("drafts", run("workbench drafts", [PY, "tests/drafts_contract.py"])))
     results.append(("service", run("application service contract", [PY, "tests/service_contract.py"])))
     results.append(("api", run("local API contract", [PY, "tests/api_contract.py"])))
 

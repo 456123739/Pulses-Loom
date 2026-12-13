@@ -26,6 +26,7 @@ def main() -> int:
 
     work = tempfile.mkdtemp(prefix="tlg-modern-ui-")
     try:
+        os.environ["PULSES_LOOM_SETTINGS"] = os.path.join(work, "settings.json")
         module.SAVES_ROOT_OVERRIDE = os.path.join(work, "saves")
         datapack = os.path.join(module.SAVES_ROOT_OVERRIDE, "Summit", "datapacks", "nrg_maincontrol")
         os.makedirs(os.path.join(datapack, "data"), exist_ok=True)
@@ -93,7 +94,12 @@ def main() -> int:
             state["processed"] = app.total_processed
             app.root.after(150, app.root.destroy)
 
-        app.start_processing()
+        app.select_all_button.invoke()
+        if app.start_button.cget("state") != "disabled":
+            print("FAIL: generation enabled with all tables deselected")
+            return 1
+        app.select_all_button.invoke()
+        app.start_button.invoke()
         app.root.after(200, poll)
         app.root.after(30000, app.root.destroy)  # safety timeout
         app.root.mainloop()
@@ -102,6 +108,8 @@ def main() -> int:
         problems = []
         if not state.get("done"):
             problems.append("GUI did not finish within 30s")
+        if state.get("status") != "生成完成":
+            problems.append(f"unexpected workbench status: {state.get('status')}")
         if state.get("guns") != 11:
             problems.append(f"expected 11 guns, got {state.get('guns')}")
         if state.get("attachments") != 7:

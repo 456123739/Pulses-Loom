@@ -247,23 +247,34 @@ def main() -> int:
         report["drag"] = {"before": list(before), "after": list(after_rect[:2]), "moved": after_rect[:2] != before}
         grab(after_rect).save(out / "02-dragged.png")
 
-        # Open the inventory drawer using the known workbench layout coordinates.
+        # Ask for the current button positions after every layout change.
         def click_client(rx, ry):
             px, py = client_point(hwnd, rx, ry)
             click(px, py)
             return px, py
 
-        click_client(0.48, 0.50)
+        def click_action(name):
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                actions = read_probe(workdir).get("actions", {})
+                point = actions.get(name)
+                # The drawer can still cover the start button while closing.
+                if point and not (name == "start" and actions.get("close_inventory")):
+                    if len(point) != 2 or not all(0 < n < 1 for n in point):
+                        raise RuntimeError(f"Invalid probe position for {name}: {point}")
+                    report.setdefault("actions", {})[name] = point
+                    click_client(*point)
+                    return
+                time.sleep(0.08)
+            raise RuntimeError(f"Action unavailable in UI probe: {name}")
+
+        click_action("inventory")
         frames, sigs = capture_sequence(out / "frames", "03-inventory", 1.2, 0.07)
         report["frames"]["inventory"] = {"count": len(frames), "signatures": sigs}
         grab(window_rect(hwnd)).save(out / "03-inventory.png")
 
-        # Close the drawer (top-right close button), then run a real generation
-        # click. The settings page is visited after generation so a coordinate
-        # miss on the optional page cannot prevent the core smoke run.
-        click_client(0.985, 0.035)
-        time.sleep(0.4)
-        click_client(0.45, 0.265)
+        click_action("close_inventory")
+        click_action("start")
         frames, sigs = capture_sequence(out / "frames", "06-run", 4.5, 0.08)
         report["frames"]["run"] = {"count": len(frames), "signatures": sigs}
         grab(window_rect(hwnd)).save(out / "04-after-run.png")
@@ -272,7 +283,7 @@ def main() -> int:
         time.sleep(0.5)
         grab(window_rect(hwnd)).save(out / "05-final.png")
 
-        # Settings page: click the rail button using the geometry the app
+        # Settings page: click the navigation button using the geometry the app
         # publishes, then assert the page really opened (a coordinate guess was
         # silently missing before).
         probe = read_probe(workdir)

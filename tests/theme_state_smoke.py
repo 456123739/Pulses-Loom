@@ -11,6 +11,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURE = os.path.join(ROOT, "tests", "fixture", "tacz")
 
 
+def panel_style(panel):
+    return {
+        "background": panel.cget("background"),
+        "title": panel.itemcget(panel._title, "fill"),
+        "landscape": panel.tk.call(str(panel.sky), "data", "-format", "ppm"),
+    }
+
+
+def panel_results(panel):
+    return tuple(panel.itemcget(item, "text") for item in (panel._percent, *panel._counts))
+
+
 def main() -> int:
     if not os.environ.get("DISPLAY"):
         print("SKIP: no DISPLAY")
@@ -22,6 +34,9 @@ def main() -> int:
     settings_file = os.path.join(tmp, "settings.json")
     os.environ["PULSES_LOOM_SETTINGS"] = settings_file
     try:
+        # A dark system appearance would make the first switch a no-op.
+        with open(settings_file, "w", encoding="utf-8") as handle:
+            json.dump({"theme_mode": "light"}, handle)
         workspace = os.path.join(tmp, "pack")
         shutil.copytree(FIXTURE, os.path.join(workspace, "tacz"))
         datapack = os.path.join(workspace, "saves", "Summit", "datapacks", "nrg_maincontrol")
@@ -47,12 +62,20 @@ def main() -> int:
             app.all_attachment_items = [{"id": "a:scope", "type": "scope"}]
             app.all_melee_items = [{"id": "a:knife"}]
             app.gun_loot_table_path = os.path.join(datapack, "data", "random_game", "loot_tables", "tacz_gun.json")
-            app.total_packages = 3
-            app.total_processed = 3
+            app._set_progress(3, 3)
+            app._set_metrics(1, 1, 1)
+            day = panel_style(app.status_label)
+            results = panel_results(app.status_label)
 
             app._on_theme_mode_change("夜间")
             app.root.update()
             problems = []
+            night = panel_style(app.status_label)
+            for field in day:
+                if night[field] == day[field]:
+                    problems.append(f"status panel {field} did not change at night")
+            if panel_results(app.status_label) != results:
+                problems.append("progress or counts lost in night mode")
             if app.theme_name != "midnight":
                 problems.append(f"theme not applied: {app.theme_name}")
             if app.source_dir != custom_source:
@@ -66,6 +89,10 @@ def main() -> int:
 
             app._on_theme_mode_change("白昼")
             app.root.update()
+            if panel_style(app.status_label) != day:
+                problems.append("daytime status panel not restored")
+            if panel_results(app.status_label) != results:
+                problems.append("progress or counts lost after switching back")
             if app.theme_name not in {"ink", "frost", "celadon"}:
                 problems.append(f"light theme not applied: {app.theme_name}")
             if app.source_dir != custom_source:

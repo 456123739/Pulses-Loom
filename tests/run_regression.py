@@ -76,7 +76,7 @@ def collect_outputs(saves_root):
             if not name.endswith('.json') or name == 'pack.mcmeta':
                 continue
             path = os.path.join(root, name)
-            rel = os.path.relpath(path, saves_root)
+            rel = os.path.relpath(path, saves_root).replace(os.sep, '/')
             with open(path, encoding='utf-8') as handle:
                 payload = json.load(handle)
             entries = payload['pools'][0]['entries']
