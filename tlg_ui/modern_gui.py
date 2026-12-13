@@ -85,7 +85,7 @@ class ModernLootTableGUI:
             ctk.set_widget_scaling(0.82)
 
         self.root = ctk.CTk(fg_color=Palette.PAGE)
-        self.root.title(f"{self.app_name} — TaCZ Loot Generator")
+        self.root.title(f"{self.app_name} — TaCZ 数据包工作台")
         icon_ico = _asset_path(core, "pulses-loom.ico")
         icon_png = _asset_path(core, "pulses-loom-symbol-128.png")
         try:
@@ -1418,6 +1418,8 @@ class ModernLootTableGUI:
         self.settings_page.place(x=width, y=0, relwidth=1, relheight=1)
         set_subtree_focusable(self.settings_page, True)
         self.settings_page.lift()
+        self.root.update_idletasks()
+        self._layout_settings_cards(self.settings_page.winfo_width())
         self._animate_page(0)
         self._publish_ui_probe()
 
@@ -1547,7 +1549,7 @@ class ModernLootTableGUI:
         row = self._settings_row(inner, "完成后打开主表", "生成结束后自动打开 tacz_gun.json")
         Toggle(row, self.open_files_var, self._save_settings).pack(side="left")
 
-        row = self._settings_row(inner, "黑名单", "每行一个 namespace:gun 或 namespace:*")
+        row = self._settings_row(inner, "黑名单", "每行一个 namespace:gun 或 namespace:*", stack=True)
         field = ctk.CTkFrame(row, fg_color="transparent", corner_radius=0)
         field.pack(side="left", fill="x", expand=True)
         field.grid_columnconfigure(0, weight=1)
@@ -1618,7 +1620,7 @@ class ModernLootTableGUI:
     def _segmented(self, master, values, variable, command, mono: bool = False):
         return Segmented(master, self.fonts, values, variable, command, mono=mono)
 
-    def _settings_row(self, master, title: str, detail: str = ""):
+    def _settings_row(self, master, title: str, detail: str = "", stack: bool = False):
         """Label column + control right next to it (no dead space at the far edge)."""
         index = getattr(master, "_settings_row_index", 0)
         row = ctk.CTkFrame(master, fg_color="transparent", corner_radius=0)
@@ -1635,7 +1637,10 @@ class ModernLootTableGUI:
                 font=self.fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
             ).grid(row=1, column=0, sticky="w", pady=(1, 0))
         controls = ctk.CTkFrame(row, fg_color="transparent", corner_radius=0)
-        controls.grid(row=0, column=1, rowspan=2, sticky="ew")
+        if stack:
+            controls.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+        else:
+            controls.grid(row=0, column=1, rowspan=2, sticky="ew")
         controls.grid_columnconfigure(0, weight=1)
         master._settings_row_index = index + 1
         return controls
