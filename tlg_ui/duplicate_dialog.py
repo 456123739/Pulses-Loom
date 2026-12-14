@@ -40,13 +40,18 @@ class DuplicateDialog(ctk.CTkToplevel):
 
     def __init__(self, master, fonts: TypeBook, duplicate_info, on_reveal: Callable[[str], None] | None = None,
                  width: int = 860):
-        super().__init__(master, fg_color=Palette.SURFACE)
+        # CTkToplevel.__init__ processes events on Windows while changing the
+        # titlebar colour.  A callback can therefore see this window before
+        # construction has finished; the marker lets callers wait for a fully
+        # built dialog instead of a half-initialised Toplevel.
+        self._ready = False
         self.result: dict[str, str] | None = None
-        self.fonts = fonts
-        self._on_reveal = on_reveal
         self._rows: list[tuple[str, ctk.StringVar]] = []
         self._groups = 0
         self._copies = 0
+        super().__init__(master, fg_color=Palette.SURFACE)
+        self.fonts = fonts
+        self._on_reveal = on_reveal
 
         self.title("重复枪包")
         self.resizable(False, False)
@@ -142,6 +147,7 @@ class DuplicateDialog(ctk.CTkToplevel):
             self.grab_set()
         except Exception:
             pass
+        self._ready = True
 
     # -------------------------------------------------------------- content
     def _build_rows(self, duplicate_info):

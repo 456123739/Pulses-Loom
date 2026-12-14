@@ -84,7 +84,10 @@ def main() -> int:
                 pass
 
         def answer():
-            dialogs = [w for w in app.root.winfo_children() if isinstance(w, DuplicateDialog)]
+            dialogs = [
+                w for w in app.root.winfo_children()
+                if isinstance(w, DuplicateDialog) and getattr(w, "_ready", False)
+            ]
             if not dialogs:
                 app.root.after(50, answer)
                 return

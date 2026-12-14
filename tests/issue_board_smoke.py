@@ -61,6 +61,19 @@ def main() -> int:
         row = int(card.text.index("end-1c").split(".")[0])
         assert row == book.count(key), (key, row, book.count(key))
 
+    shot_dir = os.environ.get("PULSES_LOOM_SHOT_DIR")
+    if shot_dir:
+        try:
+            os.makedirs(shot_dir, exist_ok=True)
+            from PIL import ImageGrab
+            root.update_idletasks()
+            x, y = board.winfo_rootx(), board.winfo_rooty()
+            ImageGrab.grab(
+                bbox=(x, y, x + board.winfo_width(), y + board.winfo_height())
+            ).save(os.path.join(shot_dir, "issue-board.png"))
+        except Exception:
+            pass
+
     ammo_card = board._cards["ammo"]
     # The long identifier must overflow horizontally, not wrap; y overflows too
     # because the card shows fewer lines than the 12 entries it holds.
