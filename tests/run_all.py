@@ -74,13 +74,18 @@ def main() -> int:
     results.append(("domain", run("domain contract", [PY, "tests/domain_contract.py"])))
     results.append(("settings", run("settings contract", [PY, "tests/settings_contract.py"])))
     results.append(("drafts", run("workbench drafts", [PY, "tests/drafts_contract.py"])))
+    results.append(("issues", run("issue category contract", [PY, "tests/issues_contract.py"])))
     results.append(("service", run("application service contract", [PY, "tests/service_contract.py"])))
+    results.append(("duplicate_decisions", run("duplicate decision contract", [PY, "tests/duplicate_decision_contract.py"])))
     results.append(("api", run("local API contract", [PY, "tests/api_contract.py"])))
 
     env = display_env()
     if env:
         results.append(("verify_all", run("full regression + GUI", [PY, "tests/verify_all.py"], env=env)))
         results.append(("e2e_dup", run("duplicate GUI E2E", [PY, "tests/e2e_dup_gui.py"], env=env)))
+        results.append(("duplicate_dialog", run("duplicate dialog smoke", [PY, "tests/duplicate_dialog_smoke.py"], env=env)))
+        results.append(("issue_board", run("issue board smoke", [PY, "tests/issue_board_smoke.py"], env=env)))
+        results.append(("duplicate_flow", run("duplicate decision flow", [PY, "tests/duplicate_flow_smoke.py"], env=env)))
         results.append(("modern_start", run("modern GUI start", [PY, "tests/modern_ui_smoke.py"], env=env)))
         results.append(("theme_state", run("theme state regression", [PY, "tests/theme_state_smoke.py"], env=env)))
         results.append(("ui_probe", run("UI probe contract", [PY, "tests/ui_probe_contract.py"], env=env)))

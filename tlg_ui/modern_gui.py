@@ -26,6 +26,9 @@ from .components import (
     attach_focus_ring, focusable_input, hairline, set_subtree_focusable,
 )
 from .drafts import open_drafts_dialog, save_draft_dialog
+from .duplicate_dialog import DuplicateDialog
+from .issue_board import IssueBoard
+from .issues import IssueBook, category_for, category_from_tag
 from .workbench import Artwork, StatusPanel, Toggle
 from tlg.service import LootService
 
@@ -179,6 +182,8 @@ class ModernLootTableGUI:
         self.current_package_index = 0
         self.total_processed = 0
         self._error_count = 0
+        self.issue_book = IssueBook()
+        self._issue_render_pending = False
         self._preview_lines: list[tuple[str, str, str]] = []
         self._started_at = None
         self._progress_lock = threading.Lock()
@@ -550,7 +555,7 @@ class ModernLootTableGUI:
             note.configure(text_color=Palette.MUTED if on else Palette.MUTED_LIGHT)
 
     def _build_drawer(self):
-        self.drawer = SlideDrawer(self.root, self.fonts, width=440, title="运行日志")
+        self.drawer = SlideDrawer(self.root, self.fonts, width=560, title="运行日志")
         body = self.drawer.body
         body.grid_rowconfigure(1, weight=1)
         body.grid_columnconfigure(0, weight=1)
@@ -577,18 +582,12 @@ class ModernLootTableGUI:
         self.log_text.tag_config("SUCCESS", foreground=Palette.SUCCESS)
         self.log_text.tag_config("INFO", foreground=Palette.CONSOLE_TEXT)
 
-        self.error_text = self._console_text()
-        self.error_text.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        self.error_text.grid_remove()
-        self.error_text.tag_config("blacklist", foreground=Palette.MUTED)
-        self.error_text.tag_config("texture", foreground=Palette.WARNING)
-        self.error_text.tag_config("ammo", foreground=Palette.DANGER)
-        self.error_text.tag_config("firemode", foreground=Palette.SIGNAL_HOVER)
-        self.error_text.tag_config("type", foreground=Palette.INFO)
-        self.error_text.tag_config("multiple", foreground=Palette.DANGER)
-        self.error_text.tag_config("duplicate", foreground=Palette.SIGNAL_HOVER)
-        self.error_text.tag_config("supplement", foreground=Palette.INFO)
-        self.error_text.tag_config("melee_blacklist", foreground=Palette.WARNING)
+        # One independent, scrollable card per issue category.
+        self.issue_board = IssueBoard(body, self.fonts)
+        self.issue_board.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
+        self.issue_board.grid_remove()
+        self.issue_board.render(self.issue_book)
+        self._refresh_issue_count()
 
         footer = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
         footer.grid(row=2, column=0, sticky="ew", padx=14, pady=(0, 14))
@@ -607,7 +606,10 @@ class ModernLootTableGUI:
 
     def _export_console(self):
         issues = self.console_tabs.get() == "问题"
-        widget = self.error_text if issues else self.log_text
+        content = (
+            self.issue_book.as_text() if issues
+            else self.log_text.get("1.0", "end-1c")
+        )
         filename = filedialog.asksaveasfilename(
             parent=self.root, title="导出问题" if issues else "导出日志", defaultextension=".log",
             initialfile="pulses-loom-issues.log" if issues else "pulses-loom.log",
@@ -615,7 +617,7 @@ class ModernLootTableGUI:
         )
         if filename:
             try:
-                Path(filename).write_text(widget.get("1.0", "end-1c"), encoding="utf-8")
+                Path(filename).write_text(content, encoding="utf-8")
                 self.notify("导出成功", "SUCCESS")
             except OSError as exc:
                 self.notify(str(exc), "ERROR")
@@ -732,14 +734,50 @@ class ModernLootTableGUI:
         self.notify(message, "ERROR")
 
     def _console_text(self):
+        # 14px is the smallest comfortable size for reading CJK gun ids while
+        # cross-checking a run; the old 12px was painful on a 125% display.
         return ctk.CTkTextbox(
             self.drawer.body, fg_color=Palette.CONSOLE, border_width=1,
-            border_color=Palette.HAIRLINE, corner_radius=RADIUS_SM, font=self.fonts.font(12, mono=True),
+            border_color=Palette.HAIRLINE, corner_radius=RADIUS_SM, font=self.fonts.font(FS_ROW, mono=True),
             text_color=Palette.CONSOLE_TEXT,
             scrollbar_button_color=Palette.CONSOLE_LINE,
             scrollbar_button_hover_color=Palette.CONSOLE_LINE,
             wrap="word",
         )
+
+    # --------------------------------------------------------- issue console
+    def _refresh_issue_count(self):
+        if hasattr(self, "console_count"):
+            try:
+                self.console_count.configure(text=f"{self.issue_book.total} 个问题")
+            except Exception:
+                pass
+
+    def _schedule_issue_render(self):
+        if self._issue_render_pending:
+            return
+        self._issue_render_pending = True
+
+        def draw():
+            self._issue_render_pending = False
+            try:
+                self._render_issues()
+            except Exception:
+                pass
+
+        try:
+            self.root.after(60, draw)
+        except Exception:
+            draw()
+
+    def _render_issues(self):
+        """Rebuild the per-category issue cards."""
+        if not hasattr(self, "issue_board"):
+            return
+        try:
+            self.issue_board.render(self.issue_book)
+        except Exception:
+            pass
 
     def _combo(self, master, variable, values, command, filled: bool = False):
         surface = Palette.SURFACE_ALT if filled else Palette.SURFACE
@@ -1200,49 +1238,34 @@ class ModernLootTableGUI:
             self.ui_queue.put(action)
 
     def add_error_entry(self, gun_id, error_types):
-        text = f"{gun_id}   "
-        tags = []
-        if "黑名单过滤" in error_types:
-            text += "黑名单过滤；"
-            tags.append("blacklist")
-        if "缺少贴图" in error_types:
-            text += "贴图缺失；"
-            tags.append("texture")
-        if "弹药数据缺失" in error_types:
-            text += "弹药数据缺失；"
-            tags.append("ammo")
-        if "弹药数异常" in error_types:
-            text += "弹药数异常；"
-            tags.append("ammo")
-        if "开火模式检测失败" in error_types:
-            text += "开火模式检测失败；"
-            tags.append("firemode")
-        if "类型数据缺失" in error_types:
-            text += "类型数据缺失；"
-            tags.append("type")
-        if not tags:
-            tags.append("multiple")
-        self.log_queue.put((text, "ERROR_ENTRY", tags))
+        """Queue one entry per problem category (shown grouped in 问题)."""
+        if isinstance(error_types, str):
+            error_types = [error_types]
+        seen: set[tuple[str, str]] = set()
+        for error_type in error_types or ():
+            key = category_for(error_type)
+            text = str(gun_id) if key != "other" else f"{gun_id}   {error_type}"
+            marker = (key, text)
+            if marker in seen:
+                continue
+            seen.add(marker)
+            self.log_queue.put((text, "ISSUE", [key]))
 
     def add_melee_blacklist_entry(self, melee_ids):
         for melee_id in melee_ids:
-            self.log_queue.put((f"{melee_id}   近战武器/投掷物黑名单过滤；", "MELEE_BLACKLIST", ["melee_blacklist"]))
+            self.log_queue.put((str(melee_id), "ISSUE", ["melee_blacklist"]))
 
     def add_duplicate_entry(self, duplicate_info, supplement_packages):
-        if duplicate_info:
-            groups = sum(len(v) for v in duplicate_info.values())
-            copies = sum(sum(len(dup_list) for _, dup_list in groups_) for groups_ in duplicate_info.values())
-            self.log_queue.put((f"发现 {groups} 组重复枪包，共 {copies} 个重复副本；安全模式保留全部。", "DUPLICATE", ["duplicate"]))
-            for namespace, groups_ in duplicate_info.items():
-                for _main_pkg, dup_pkgs in groups_:
-                    candidates = [_main_pkg] + list(dup_pkgs)
-                    self.log_queue.put((f"  ◆ {namespace}: {len(candidates)} 个候选（未指定主包）", "DUPLICATE", ["duplicate"]))
-                    for candidate in candidates:
-                        self.log_queue.put((f"      · {os.path.basename(candidate)}", "DUPLICATE", ["duplicate"]))
-        if supplement_packages:
-            self.log_queue.put((f"发现 {len(supplement_packages)} 个补充包（正常处理）：", "SUPPLEMENT", ["supplement"]))
-            for path in supplement_packages:
-                self.log_queue.put((f"  ◇ {os.path.basename(path)}", "SUPPLEMENT", ["supplement"]))
+        """Compatibility entry point: list copies without asking for a decision."""
+        for namespace, groups_ in (duplicate_info or {}).items():
+            for main_pkg, dup_pkgs in groups_:
+                for copy in dup_pkgs:
+                    self.log_queue.put((
+                        f"{os.path.basename(copy)}  ←  {os.path.basename(main_pkg)}（{namespace}）",
+                        "ISSUE", ["duplicate"],
+                    ))
+        for path in supplement_packages or ():
+            self.log_queue.put((os.path.basename(path), "ISSUE", ["supplement"]))
 
     def start_log_updater(self):
         # Theme rebuilds recreate the widgets; keep exactly one poller alive so
@@ -1273,10 +1296,14 @@ class ModernLootTableGUI:
                     else:
                         message, level, tags = item[:3]
                         plain = message
-                    if level in ("ERROR_ENTRY", "DUPLICATE", "SUPPLEMENT", "MELEE_BLACKLIST"):
-                        self._add_error_message(message, tags)
-                        self._error_count += 1
-                        self.console_count.configure(text=f"{self._error_count} 个问题")
+                    if level == "ISSUE":
+                        self._add_issue_message(
+                            (tags or ["other"])[0], message,
+                        )
+                    elif level in ("ERROR_ENTRY", "DUPLICATE", "SUPPLEMENT", "MELEE_BLACKLIST"):
+                        # Older queue producers still emit colour tags.
+                        tag = (tags or ["other"])[0]
+                        self._add_issue_message(category_from_tag(tag), message)
                     else:
                         self._add_log_message(message, level)
             except Exception:
@@ -1300,26 +1327,31 @@ class ModernLootTableGUI:
         except Exception:
             pass
 
-    def _add_error_message(self, message, tags):
-        self._append_text(self.error_text, message, tuple(tags or ()))
+    def _add_issue_message(self, key, message):
+        if not self.issue_book.add(key, message):
+            return
+        self._error_count = self.issue_book.total
+        self._refresh_issue_count()
         self._write_activity(message, "ERROR")
+        self._schedule_issue_render()
 
     def _switch_console_tab(self, value):
         if value == "问题":
             self.log_text.grid_remove()
-            self.error_text.grid()
-            self.error_text.see("end")
-            self.console_hint.configure(text="按颜色区分问题类型")
+            self.issue_board.grid()
+            self._render_issues()
+            self.console_hint.configure(text="每类独立滚动 · 条目不换行")
         else:
-            self.error_text.grid_remove()
+            self.issue_board.grid_remove()
             self.log_text.grid()
             self.log_text.see("end")
             self.console_hint.configure(text="Ctrl+C 复制 · Esc 关闭")
 
     def clear_error_entries(self):
-        self._clear_text(self.error_text)
+        self.issue_book.clear()
         self._error_count = 0
         try:
+            self._render_issues()
             self.console_count.configure(text="0 个问题")
         except Exception:
             pass
@@ -1767,9 +1799,10 @@ class ModernLootTableGUI:
         self._draw_activity()
         for line in state["log_lines"]:
             self._append_text(self.log_text, line)
-        if state["issues"]:
-            self._append_text(self.error_text, state["issues"])
-            self.console_count.configure(text=f"{self._error_count} 个问题")
+        # The issue book survives a theme rebuild; re-render it under its
+        # category headings instead of re-appending flattened lines.
+        self._render_issues()
+        self._refresh_issue_count()
 
     def _restart_with_theme(self, palette_name: str):
         """Rebuild the widget tree in place when the theme changes.
@@ -1801,7 +1834,6 @@ class ModernLootTableGUI:
             ),
             "packages": (getattr(self, "total_processed", 0), getattr(self, "total_packages", 0)),
             "completed": self._completed or bool(self.gun_loot_table_path),
-            "issues": self.error_text.get("1.0", "end-1c"),
             "activity": list(getattr(self, "_preview_lines", [])),
             "log_lines": self._console_snapshot(),
         }
@@ -2003,23 +2035,107 @@ class ModernLootTableGUI:
             ):
                 return
 
-        self.log("正在检测重复枪包…", "INFO")
+        # This run's log starts clean *before* the duplicate findings are
+        # queued; otherwise the later state reset would erase the very entries
+        # the user is about to review.
+        self.clear_error_entries()
+        self.clear_log(notify=False)
+        try:
+            while True:
+                self.log_queue.get_nowait()
+        except queue.Empty:
+            pass
+
+        self.log("正在检测重复枪包（实时读取，未使用缓存）…", "INFO")
         duplicate_info, supplement_packages = self.backend.raw_duplicates()
-        if duplicate_info or supplement_packages:
-            self.add_duplicate_entry(duplicate_info, supplement_packages)
-        if duplicate_info:
-            total = sum(len(copies) for groups in duplicate_info.values() for _, copies in groups)
-            if not self._ask_yes_no(
-                "发现重复枪包",
-                f"检测到 {total} 个重复副本。\n\n"
-                "安全模式：本界面不会自动选择主包或删除文件，将保留全部枪包继续。\n"
-                "详细清单已写入控制台。",
-                "保留全部并继续", "取消",
-            ):
-                return
-            self.notify("重复包已保留，继续生成", "WARNING")
+        if supplement_packages:
+            self.log(f"发现 {len(supplement_packages)} 个补充包（正常处理）。", "INFO")
+            for path in supplement_packages:
+                self.log_queue.put((os.path.basename(path), "ISSUE", ["supplement"]))
 
         all_package_paths = self.backend.list_packs()
+        if duplicate_info:
+            group_count = sum(len(groups) for groups in duplicate_info.values())
+            copy_count = sum(
+                len(copies) for groups in duplicate_info.values() for _main, copies in groups
+            )
+            self.log(
+                f"发现 {group_count} 组重复枪包，共 {copy_count} 个副本；等待逐个处理决定。",
+                "WARNING",
+            )
+            first_copy = None
+            for namespace in sorted(duplicate_info):
+                for _main, copies in duplicate_info[namespace]:
+                    if copies:
+                        first_copy = sorted(copies)[0]
+                        break
+                if first_copy:
+                    break
+
+            dialog = DuplicateDialog(
+                self.root, self.fonts, duplicate_info,
+                on_reveal=getattr(self.backend, "reveal", None),
+            )
+            if first_copy:
+                # Show the user exactly which file is meant instead of only a
+                # name in a list.  Windows Explorer supports one selected file
+                # per window; the dialog carries a locate button for the rest.
+                try:
+                    self.backend.reveal(first_copy)
+                except Exception:
+                    pass
+
+                def relift():
+                    try:
+                        if dialog.winfo_exists():
+                            dialog.lift()
+                    except Exception:
+                        pass
+
+                self.root.after(700, relift)
+            self.root.wait_window(dialog)
+            decisions = dialog.result
+            if decisions is None:
+                self.log("已取消（重复枪包处理）", "WARNING")
+                self.notify("已取消", "INFO")
+                return
+            try:
+                resolution = self.backend.resolve_duplicate_decisions(decisions)
+            except Exception as exc:
+                self.notify(f"处理重复包失败：{exc}", "ERROR")
+                self.log(f"处理重复包失败：{exc}", "ERROR")
+                return
+
+            labels = {
+                "kept": "不是重复 · 按正常枪包并入表",
+                "ignored": "忽略 · 本次不处理（文件保留）",
+                "deleted": "删除 · 已移入回收站",
+                "failed": "删除失败 · 本轮跳过",
+                "changed": "已变化 · 不再是重复，按正常处理",
+                "missing": "已不存在",
+            }
+            for detail in resolution.get("details", ()):
+                label = labels.get(detail.get("state", ""), detail.get("state", ""))
+                self.log_queue.put((
+                    f"{os.path.basename(detail.get('path', ''))}  ·  {label}",
+                    "ISSUE", ["duplicate"],
+                ))
+            count = {key: 0 for key in ("kept", "ignored", "deleted", "failed", "changed", "missing")}
+            for detail in resolution.get("details", ()):
+                state = detail.get("state", "")
+                count[state] = count.get(state, 0) + 1
+            summary = (
+                f"重复包决定：不是重复 {count['kept']} · 忽略 {count['ignored']} · "
+                f"移入回收站 {count['deleted']}"
+            )
+            if count["failed"]:
+                summary += f" · 删除失败 {count['failed']}"
+            if count["changed"]:
+                summary += f" · 已变化 {count['changed']}"
+            self.log(summary, "SUCCESS" if not count["failed"] else "WARNING")
+            all_package_paths = list(resolution.get("packages", ()))
+        else:
+            self.log("未发现重复枪包。", "SUCCESS")
         if not all_package_paths:
             self.notify("没有找到任何枪包", "ERROR")
             self.log("没有找到任何枪包，已停止。", "ERROR")
@@ -2058,8 +2174,6 @@ class ModernLootTableGUI:
         self.type_loot_tables = {}
         self.attachment_loot_tables = {}
 
-        self.clear_error_entries()
-        self.clear_log(notify=False)
         self._set_metrics(0, 0, 0)
         self._set_progress(0, len(all_package_paths))
         self._completed = False
@@ -2118,6 +2232,7 @@ class ModernLootTableGUI:
                 include_melee=self.generate_melee_var.get(),
                 progress=progress,
                 cancel_check=lambda: bool(self.stop_requested),
+                packages=package_paths,
             )
 
             if report.status == "cancelled" or self.stop_requested:
@@ -2138,6 +2253,8 @@ class ModernLootTableGUI:
 
             for gun_id in self.all_filtered_guns:
                 self.add_error_entry(gun_id, ["黑名单过滤"])
+            for gun_id in self.all_missing_texture_guns:
+                self.add_error_entry(gun_id, ["缺少贴图"])
             for error in self.all_error_entries:
                 self.add_error_entry(error["gun_id"], error["error_type"])
             if self.all_filtered_melee:

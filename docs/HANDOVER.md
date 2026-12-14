@@ -16,7 +16,7 @@
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-DISPLAY=:98 .venv/bin/python tests/run_all.py     # 13 项回归
+DISPLAY=:98 .venv/bin/python tests/run_all.py     # 19 项回归
 .venv/bin/python ntlg_lootgen.py                  # 直接跑 GUI
 ```
 
@@ -27,3 +27,11 @@ DISPLAY=:98 .venv/bin/python tests/run_all.py     # 13 项回归
 3. 字号不要低于 11px，等宽字体不要用于中文或标题。
 4. `SectionHeader` / `MetricCard` 签名改动必须同步 `modern_gui.py` 的调用处。
 5. 新增主题 token 必须四套 palette 都有。
+6. 问题页按类别分框，类别定义集中在 `tlg_ui/issues.py` 的 `CATEGORIES`，框体布局在
+   `tlg_ui/issue_board.py`；不要在 `modern_gui.py` 里另写一套颜色表。条目使用 `wrap="none"`，
+   必须保留独立横向/纵向滚动条；不要为了“省空间”改成换行。
+7. 重复枪包弹窗在 `tlg_ui/duplicate_dialog.py`，它只返回决定，真正执行在
+   `LootService.resolve_duplicate_decisions()`：那里会**重新检测**重复，任何已不再重复的文件都不会被删除，
+   最后从磁盘重新取包列表。弹窗里“不是重复 / 忽略 / 删除”的语义不要改。
+8. 生成不得缓存枪包：`LootService.scan/generate/generate_detailed` 的 `packages` 只用于本轮筛选后的列表，
+   每轮仍会重新打开并读取 zip/文件夹内容（见 `tests/duplicate_decision_contract.py`）。

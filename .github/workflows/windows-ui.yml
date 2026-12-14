@@ -38,6 +38,12 @@ jobs:
             --exe ui_workspace/Pulses-Loom.exe `
             --workdir ui_workspace `
             --out ui-evidence
+      - name: Duplicate decision dialog (native Windows Tk)
+        shell: pwsh
+        run: |
+          $env:DISPLAY = "win32"
+          $env:PULSES_LOOM_SHOT_DIR = "ui-evidence"
+          python tests/duplicate_flow_smoke.py
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4

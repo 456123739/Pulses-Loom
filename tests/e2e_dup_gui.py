@@ -45,7 +45,7 @@ def run_gui():
     app.add_duplicate_entry(dup, sup)
     for _ in range(20):
         app.root.update(); __import__('time').sleep(0.02)
-    panel = app.error_text.get('1.0','end')
+    panel = app.issue_board.text()
     state={}
     def check(t):
         if t.is_alive(): app.root.after(200,lambda:check(t)); return

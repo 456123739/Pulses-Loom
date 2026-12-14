@@ -228,13 +228,20 @@ class Segmented(ctk.CTkFrame):
     """
 
     def __init__(self, master, fonts: TypeBook, values, variable, command=None,
-                 mono: bool = False, chip_width: int = 74):
+                 mono: bool = False, chip_width: int = 74, tones=None):
+        # The old code left the frame at CTkFrame's default 200px and clipped
+        # the third chip.  Size it from the chips it really contains.
+        track_width = 4 + len(values) * chip_width + 4 * max(0, len(values) - 1)
         super().__init__(master, fg_color=Palette.SURFACE_SUNKEN, corner_radius=RADIUS_SM,
-                         height=34, border_width=0)
+                         width=track_width, height=34, border_width=0)
         self.grid_propagate(False)
         self._variable = variable
         self._command = command
         self._buttons = {}
+        # Optional per-value selected look: {value: (fill, border, text)}.
+        # Used for destructive choices (删除) so the selected state cannot be
+        # mistaken for a neutral one.
+        self._tones = dict(tones or {})
         track = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
         track.pack(fill="both", expand=True, padx=2, pady=2)
         for index, value in enumerate(values):
@@ -264,14 +271,17 @@ class Segmented(ctk.CTkFrame):
         current = self._variable.get()
         for value, button in self._buttons.items():
             active = value == current
+            fill, border, text = self._tones.get(value, (
+                Palette.SURFACE, Palette.INK, Palette.INK,
+            ))
             button.configure(
-                fg_color=Palette.SURFACE if active else "transparent",
-                hover_color=Palette.SURFACE if active else Palette.DIVIDER,
-                text_color=Palette.INK if active else Palette.INK_SOFT,
+                fg_color=fill if active else "transparent",
+                hover_color=fill if active else Palette.DIVIDER,
+                text_color=text if active else Palette.INK_SOFT,
                 # a fill swap alone measured 1.23:1 against the track, so the
                 # selected chip also carries a 1px outline (non-colour cue)
                 border_width=1 if active else 0,
-                border_color=Palette.INK if active else Palette.SURFACE,
+                border_color=border if active else Palette.SURFACE,
             )
 
 
@@ -590,6 +600,11 @@ class Toast(ctk.CTkFrame):
 
         tick()
         self.after(duration, lambda: self.hide(token))
+
+    def _settle(self):
+        # The toast has no owner-visible state; the method keeps the shared
+        # animation pattern (slide-in -> settle) from raising on Tk.
+        pass
 
     def hide(self, token):
         if token != self._hide_token:

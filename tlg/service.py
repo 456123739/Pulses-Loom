@@ -11,7 +11,7 @@ import importlib
 import os
 import threading
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .models import (
     DuplicateGroup,
@@ -26,6 +26,10 @@ ProgressCallback = Callable[[str, Any], None]
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _norm_path(path: str) -> str:
+    return os.path.normcase(os.path.realpath(os.path.abspath(path)))
 
 
 class ServiceError(RuntimeError):
@@ -126,6 +130,114 @@ class LootService:
     def open_path(self, path: str) -> None:
         self.core.open_file_in_explorer(path)
 
+    def reveal(self, path: str) -> bool:
+        """Open the system file manager with ``path`` selected (Windows: /select)."""
+        reveal = getattr(self.core, "reveal_in_explorer", None)
+        if reveal is None:
+            self.core.open_file_in_explorer(path)
+            return True
+        return bool(reveal(path))
+
+    def resolve_duplicate_decisions(self, decisions: Mapping[str, str]) -> dict[str, Any]:
+        """Act on the user's per-copy decisions, then return the packages to scan.
+
+        Duplicate detection is repeated here instead of trusting a list kept by
+        the UI.  If a copy stopped being a duplicate (for example the pack was
+        updated while the dialog was open) it is never deleted; it is reported
+        in ``changed`` and treated as a normal pack.  The final package list is
+        built from a fresh directory read, so nothing is cached between runs.
+        """
+        allowed = {"keep", "ignore", "delete"}
+        for path, decision in decisions.items():
+            if decision not in allowed:
+                raise ServiceError(f"未知的重复包处理方式: {decision}", "invalid_decision", 400)
+
+        raw_groups, _supplements = self.core.find_duplicate_packages(self.source_dir)
+        copies: dict[str, tuple[str, str]] = {}
+        for namespace, groups in raw_groups.items():
+            for main, dup_list in groups:
+                for copy in dup_list:
+                    copies[_norm_path(copy)] = (namespace, os.path.basename(main))
+
+        kept: list[str] = []
+        ignored: list[str] = []
+        deleted: list[str] = []
+        failed: list[dict[str, str]] = []
+        changed: list[str] = []
+        details: list[dict[str, str]] = []
+        skip: set[str] = set()
+
+        for raw_path, decision in decisions.items():
+            key = _norm_path(raw_path)
+            if key not in copies:
+                # Not a duplicate any more, or never was: never delete data the
+                # user can no longer see as a duplicate.
+                changed.append(raw_path)
+                details.append({
+                    "path": raw_path, "decision": decision, "state": "changed",
+                    "namespace": "", "main": "",
+                })
+                continue
+            namespace, main_name = copies[key]
+            if decision == "keep":
+                kept.append(raw_path)
+                details.append({
+                    "path": raw_path, "decision": decision, "state": "kept",
+                    "namespace": namespace, "main": main_name,
+                })
+            elif decision == "ignore":
+                ignored.append(raw_path)
+                skip.add(key)
+                details.append({
+                    "path": raw_path, "decision": decision, "state": "ignored",
+                    "namespace": namespace, "main": main_name,
+                })
+            else:
+                if not os.path.exists(raw_path):
+                    skip.add(key)
+                    details.append({
+                        "path": raw_path, "decision": decision, "state": "missing",
+                        "namespace": namespace, "main": main_name,
+                    })
+                    continue
+                try:
+                    done = bool(self.core.delete_to_recycle_bin(raw_path))
+                except Exception as exc:  # pragma: no cover - defensive
+                    done = False
+                    failed.append({"path": raw_path, "message": str(exc)})
+                    skip.add(key)
+                    details.append({
+                        "path": raw_path, "decision": decision, "state": "failed",
+                        "namespace": namespace, "main": main_name,
+                    })
+                    continue
+                if done and not os.path.exists(raw_path):
+                    deleted.append(raw_path)
+                    details.append({
+                        "path": raw_path, "decision": decision, "state": "deleted",
+                        "namespace": namespace, "main": main_name,
+                    })
+                else:
+                    failed.append({"path": raw_path, "message": "无法移入回收站"})
+                    skip.add(key)
+                    details.append({
+                        "path": raw_path, "decision": decision, "state": "failed",
+                        "namespace": namespace, "main": main_name,
+                    })
+
+        # Fresh read after the deletions; ignored/failed copies stay on disk but
+        # are left out of this run's package list.
+        remaining = [path for path in self.list_packs() if _norm_path(path) not in skip]
+        return {
+            "packages": remaining,
+            "kept": kept,
+            "ignored": ignored,
+            "deleted": deleted,
+            "failed": failed,
+            "changed": changed,
+            "details": details,
+        }
+
     def duplicates(self) -> DuplicateResult:
         raw_groups, raw_supplements = self.core.find_duplicate_packages(self.source_dir)
         groups: list[DuplicateGroup] = []
@@ -151,8 +263,12 @@ class LootService:
         lrtactical: bool = True,
         progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
+        packages: list[str] | None = None,
     ) -> tuple[dict[str, Any], str, bool]:
-        packages = self.list_packs()
+        # Always read the pack list (and every pack's content) from disk.  The
+        # only optional shortcut is an explicit package list from the duplicate
+        # decision step; missing entries are dropped, never cached.
+        packages = self.list_packs() if packages is None else [p for p in packages if os.path.exists(p)]
         blacklist = (
             self.core.load_blacklist_from_file(self.blacklist_path)
             if self.blacklist_path and os.path.isfile(self.blacklist_path)
@@ -194,12 +310,14 @@ class LootService:
         lrtactical: bool = True,
         progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
+        packages: list[str] | None = None,
     ) -> ScanSummary:
         data, message, cancelled = self._run_scan(
             threads=threads,
             lrtactical=lrtactical,
             progress=progress,
             cancel_check=cancel_check,
+            packages=packages,
         )
         by_type: dict[str, int] = {}
         for entry in data.get("gun_results", []):
@@ -237,6 +355,7 @@ class LootService:
         progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
         job_id: str = "",
+        packages: list[str] | None = None,
     ) -> GenerationReport:
         report, _data = self.generate_detailed(
             save,
@@ -250,6 +369,7 @@ class LootService:
             progress=progress,
             cancel_check=cancel_check,
             job_id=job_id,
+            packages=packages,
         )
         return report
 
@@ -267,6 +387,7 @@ class LootService:
         progress: ProgressCallback | None = None,
         cancel_check: Callable[[], bool] | None = None,
         job_id: str = "",
+        packages: list[str] | None = None,
     ) -> tuple[GenerationReport, dict[str, Any]]:
         """Generate and also return the raw scan data for a UI client.
 
@@ -281,6 +402,7 @@ class LootService:
             lrtactical=lrtactical,
             progress=progress,
             cancel_check=cancel_check,
+            packages=packages,
         )
         if cancelled or (cancel_check is not None and cancel_check()):
             return GenerationReport(

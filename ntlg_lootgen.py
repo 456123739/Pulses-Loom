@@ -1,9 +1,9 @@
 """
- Pulses Loom v1.4.2 · TaCZ 战利品表生成器（Tkinter 兼容入口）
+ Pulses Loom v1.4.3 · TaCZ 战利品表生成器（Tkinter 兼容入口）
  完整版 - 所有功能完整
  作者: NimShade & DeepSeek
  创作日期: 26.9.25
- 版本号: Pulses Loom v1.4.2（由 NTLG Public v6.0.6 升级改名）
+ 版本号: Pulses Loom v1.4.3（由 NTLG Public v6.0.6 升级改名）
  v6.0.6 更新内容:
  1. 修复重复枪包误判：只按枪械命名空间 + 内容哈希比对
  2. 共享目录（lrtactical）与杂项文件（desktop.ini）不再参与判定
@@ -86,7 +86,7 @@ from tlg.domain.duplicates import (
 
 # ==================== 产品信息 ====================
 APP_NAME = "Pulses Loom"
-APP_VERSION = "1.4.2"
+APP_VERSION = "1.4.3"
 APP_AUTHOR = "Pulses0 Studio"
 APP_DESCRIPTION = "TaCZ loot table workbench"
 
@@ -1153,6 +1153,33 @@ def open_file_in_explorer(file_path):
         print(f"❌ 无法打开文件: {e}")
         return False
 
+
+def reveal_in_explorer(file_path):
+    """Open the file manager with *file_path* selected.
+
+    Windows Explorer only supports one selected object per invocation, so this
+    is used to point at a specific duplicate pack; the duplicate dialog has a
+    per-row button for the remaining ones.
+    """
+    try:
+        file_path = os.path.abspath(file_path)
+        if not os.path.exists(file_path):
+            return False
+        if platform.system() == "Windows":
+            # /select,<path> is the documented Explorer switch.  Passing the
+            # switch as two argv items would work in some shells but not all;
+            # the quoted form is what Explorer parses reliably.
+            command = f'explorer.exe /select,"{file_path}"'
+            subprocess.Popen(command, shell=False)
+        elif platform.system() == "Darwin":
+            subprocess.Popen(["open", "-R", file_path])
+        else:
+            subprocess.Popen(["xdg-open", os.path.dirname(file_path)])
+        return True
+    except Exception as e:
+        print(f"❌ 无法在资源管理器中定位: {e}")
+        return False
+
 # ==================== GUI类 ====================
 
 class LootTableGeneratorGUI:
@@ -1938,7 +1965,7 @@ class LootTableGeneratorGUI:
 
         self.log_text.delete(1.0, tk.END)
         self.log("=" * 60)
-        self.log("开始处理流程 - Pulses Loom v1.4.2")
+        self.log(f"开始处理流程 - Pulses Loom v{APP_VERSION}")
         self.log("=" * 60)
         self.log(f"程序运行目录: {self.runtime_path}")
         self.log(f"源目录: {self.source_dir}")
@@ -2129,7 +2156,7 @@ class LootTableGeneratorGUI:
             if self.melee_loot_table_path:
                 self.log(f"  ✓ melee.json (近战武器战利品表)", "SUCCESS")
             self.log("\n" + "=" * 60)
-            self.log("Pulses Loom v1.4.2 运行完成", "SUCCESS")
+            self.log(f"Pulses Loom v{APP_VERSION} 运行完成", "SUCCESS")
             self.log("Pulses0 Studio · Pulses Loom", "SUCCESS")
             self.log("=" * 60)
             self.finish_processing(True, "处理完成")
