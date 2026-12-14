@@ -69,13 +69,16 @@ def main() -> int:
         seen = {"dialog": False}
         shot_dir = os.environ.get("PULSES_LOOM_SHOT_DIR")
 
-        def grab(widget, name):
+        def grab(widget, name, full_screen=False):
             if not shot_dir:
                 return
             try:
                 os.makedirs(shot_dir, exist_ok=True)
                 from PIL import ImageGrab
                 app.root.update_idletasks()
+                if full_screen:
+                    ImageGrab.grab().save(os.path.join(shot_dir, name))
+                    return
                 x, y = widget.winfo_rootx(), widget.winfo_rooty()
                 ImageGrab.grab(bbox=(x, y, x + widget.winfo_width(), y + widget.winfo_height())).save(
                     os.path.join(shot_dir, name)
@@ -92,10 +95,36 @@ def main() -> int:
                 app.root.after(50, answer)
                 return
             dialog = dialogs[0]
+            # CTkToplevel withdraws/re-shows itself while painting the Windows
+            # titlebar; wait until the dialog is really on screen before
+            # grabbing evidence.  Reading geometry while it is withdrawn
+            # returned the main window in the v1.4.4 screenshot.
+            dialog.update()
+            if not (dialog.winfo_ismapped() and dialog.winfo_viewable()):
+                seen["waiting"] = seen.get("waiting", 0) + 1
+                if seen["waiting"] < 40:
+                    app.root.after(50, answer)
+                    return
+                seen["visible"] = False
+            else:
+                seen["visible"] = True
             seen["dialog"] = True
+            seen["geometry"] = [
+                dialog.winfo_rootx(), dialog.winfo_rooty(),
+                dialog.winfo_width(), dialog.winfo_height(),
+            ]
             for path, variable in dialog._rows:
                 variable.set("删除" if path == copy_path else "忽略")
             grab(dialog, "duplicate-dialog.png")
+            grab(dialog, "duplicate-dialog-screen.png", full_screen=True)
+            if shot_dir:
+                try:
+                    import json
+                    with open(os.path.join(shot_dir, "dialog-probe.json"), "w", encoding="utf-8") as handle:
+                        json.dump({"visible": seen.get("visible"), "geometry": seen.get("geometry"),
+                                   "waiting": seen.get("waiting", 0)}, handle, ensure_ascii=False)
+                except Exception:
+                    pass
             dialog._apply()
 
         app.sync_workbench()
@@ -123,6 +152,7 @@ def main() -> int:
         app.root.mainloop()
 
         assert seen["dialog"], "the duplicate dialog was never shown"
+        assert seen.get("visible"), f"the duplicate dialog was not viewable: {seen}"
         assert not Path(copy_path).exists(), "delete must move the copy before processing"
         assert state["started"], "the run did not reach a finished state"
         assert state["gun_path"] and os.path.isfile(state["gun_path"])
