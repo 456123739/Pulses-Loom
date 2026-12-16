@@ -40,7 +40,7 @@ def main() -> int:
         book.add("type", f"mod:untyped_gun_{index}")
     long_id = "hugepack:" + "a_very_long_gun_identifier_" * 8
     book.add("ammo", long_id)
-    for index in range(11):
+    for index in range(40):
         book.add("ammo", f"tacz:ammo_gun_{index}")
     for index in range(5):
         book.add("ammo_count", f"tacz:ammo_count_{index}")
