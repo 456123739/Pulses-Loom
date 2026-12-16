@@ -85,6 +85,7 @@ def main() -> int:
         results.append(("e2e_dup", run("duplicate GUI E2E", [PY, "tests/e2e_dup_gui.py"], env=env)))
         results.append(("duplicate_dialog", run("duplicate dialog smoke", [PY, "tests/duplicate_dialog_smoke.py"], env=env)))
         results.append(("issue_board", run("issue board smoke", [PY, "tests/issue_board_smoke.py"], env=env)))
+        results.append(("display_font", run("bundled Kai font", [PY, "tests/display_font_contract.py"], env=env)))
         results.append(("duplicate_flow", run("duplicate decision flow", [PY, "tests/duplicate_flow_smoke.py"], env=env)))
         results.append(("modern_start", run("modern GUI start", [PY, "tests/modern_ui_smoke.py"], env=env)))
         results.append(("theme_state", run("theme state regression", [PY, "tests/theme_state_smoke.py"], env=env)))

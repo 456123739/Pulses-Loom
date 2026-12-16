@@ -49,7 +49,7 @@ def main() -> int:
             return {}
 
         data = read_probe()
-        if sorted(data.get("nav", {})) != ["工作台", "帮助", "日志", "设置"]:
+        if sorted(data.get("nav", {})) != ["工作台", "帮助", "日志", "设置", "问题"]:
             problems.append(f"nav keys: {sorted(data.get('nav', {}))}")
         if data.get("settings_open") is not False:
             problems.append("settings_open should start false")
@@ -70,6 +70,18 @@ def main() -> int:
         app.root.update()
         if read_probe().get("settings_open"):
             problems.append("probe did not report returning to the workbench")
+        app.open_console()
+        app.root.update()
+        if read_probe().get("page") != "日志":
+            problems.append(f"log page not reported: {read_probe().get('page')}")
+        app.open_issues()
+        app.root.update()
+        if read_probe().get("page") != "问题":
+            problems.append(f"issue page not reported: {read_probe().get('page')}")
+        app.show_workbench()
+        app.root.update()
+        if read_probe().get("page") != "workbench":
+            problems.append(f"workbench not reported: {read_probe().get('page')}")
         print("ui probe:", {"nav": sorted(data.get("nav", {})), "theme": data.get("theme")})
         print("problems:", problems or "无")
         return 1 if problems else 0

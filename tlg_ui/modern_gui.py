@@ -1,8 +1,9 @@
 """Modern customtkinter workbench for TLG.
 
 Business rules live in ``ntlg_lootgen``.  This module only owns presentation,
-selection state, progress feedback and the console drawer.  The legacy Tk GUI
-remains in the monolith as a fallback until the v7 refactor is complete.
+selection state, progress feedback, and the separate log and issues pages.
+The legacy Tk GUI remains in the monolith as a fallback until the v7 refactor
+is complete.
 """
 from __future__ import annotations
 
@@ -27,8 +28,10 @@ from .components import (
 )
 from .drafts import open_drafts_dialog, save_draft_dialog
 from .duplicate_dialog import DuplicateDialog
+from .fonts import register_bundled_display_font
 from .issue_board import IssueBoard
 from .issues import IssueBook, category_for, category_from_tag
+from .log_view import LogView
 from .workbench import Artwork, StatusPanel, Toggle
 from tlg.service import LootService
 
@@ -40,13 +43,12 @@ from .theme import (
     RADIUS_MD,
     RADIUS_SM,
     RADIUS_LG,
-    FS_XS,
+    RADIUS_PILL,
     FS_MICRO,
     FS_BODY,
     FS_ROW,
     FS_HEADING,
-    FS_TITLE,
-    FS_DISPLAY,
+    FS_HERO,
     flat_button_kwargs,
 )
 
@@ -87,6 +89,9 @@ class ModernLootTableGUI:
         if self._automation_mode:
             ctk.set_widget_scaling(0.82)
 
+        # Register the private display face before Tk creates its font list;
+        # TypeBook calls this again, but the earlier call matters on Windows.
+        register_bundled_display_font()
         self.root = ctk.CTk(fg_color=Palette.PAGE)
         self.root.title(f"{self.app_name} — TaCZ 数据包工作台")
         icon_ico = _asset_path(core, "pulses-loom.ico")
@@ -145,6 +150,7 @@ class ModernLootTableGUI:
         self.generate_attachment_var = ctk.BooleanVar(value=True)
         self.open_files_var = ctk.BooleanVar(value=bool(self.settings.get("open_files", False)))
         self.remember_choices = ctk.BooleanVar(value=bool(self.settings.get("remember_choices", True)))
+        self.log_follow_var = ctk.BooleanVar(value=True)
         selected = self.settings.get("selected_tables")
         self.options = (
             ("guns", "枪械主表", self.generate_guns_var),
@@ -184,6 +190,8 @@ class ModernLootTableGUI:
         self._error_count = 0
         self.issue_book = IssueBook()
         self._issue_render_pending = False
+        self._log_entries: list[tuple[str, str]] = []
+        self._page_name: str | None = None
         self._preview_lines: list[tuple[str, str, str]] = []
         self._started_at = None
         self._progress_lock = threading.Lock()
@@ -278,10 +286,10 @@ class ModernLootTableGUI:
         self.activity_rows = []
         self._build_output_card(self._card(1, 1, "folder", "将写入"))
 
-        self._build_drawer()
+        self._build_log_page()
+        self._build_issues_page()
         self._build_inventory_drawer()
         self.inventory_drawer.on_settled = self._publish_ui_probe
-        self.drawer.on_settled = self._sync_drawer_nav
         self._build_settings_page()
         self.toast = Toast(self.root, self.fonts)
         self._set_nav_active("工作台")
@@ -301,10 +309,34 @@ class ModernLootTableGUI:
             self._gutter = (gutter, compact)
             self.content.grid(padx=gutter, pady=(14, 18) if compact else (26, 34))
             self.header.grid(padx=gutter)
+        self._set_header_compact(width)
         if self._automation_mode:
             if getattr(self, "_probe_job", None):
                 self.root.after_cancel(self._probe_job)
             self._probe_job = self.root.after(120, self._publish_ui_probe)
+
+    def _set_header_compact(self, width: int):
+        """Drop the non-essential status block before the page tabs crowd."""
+        compact = width < 960
+        if compact == getattr(self, "_header_compact", None):
+            return
+        self._header_compact = compact
+        if compact:
+            self.header_dot.grid_remove()
+            self.header_status_label.grid_remove()
+            self.header_separator.grid_remove()
+            self.brand_label.grid_configure(padx=(0, 16))
+            for button, line in self._header_nav_widgets:
+                button.grid_configure(padx=(0, 10))
+                line.grid_configure(padx=(0, 10))
+        else:
+            self.header_dot.grid()
+            self.header_status_label.grid()
+            self.header_separator.grid()
+            self.brand_label.grid_configure(padx=(0, 40))
+            for button, line in self._header_nav_widgets:
+                button.grid_configure(padx=(0, 18))
+                line.grid_configure(padx=(0, 18))
 
     def _install_compat_aliases(self):
         """Map the legacy ttk foreground option to CTk."""
@@ -342,40 +374,54 @@ class ModernLootTableGUI:
         bar.grid_columnconfigure(0, weight=1)
         self.header = row = ctk.CTkFrame(bar, fg_color="transparent", corner_radius=0)
         row.grid(row=0, column=0, sticky="ew", padx=48)
-        row.grid_columnconfigure(4, weight=1)
         row.grid_rowconfigure(0, minsize=round(62 * row._get_widget_scaling()))
         hairline(bar).grid(row=1, column=0, sticky="ew")
         brand = ctk.CTkLabel(row, text="Pulses Loom", image=self.art("logo"), compound="left",
                              padx=9, font=self.fonts.font(22, "bold"), text_color=Palette.INK)
         brand.grid(row=0, column=0, sticky="w", padx=(0, 40))
+        self.brand_label = brand
+        self._header_nav_widgets = []
         self.nav_buttons = {}
         self.nav_lines = {}
-        for i, (key, title, icon, action) in enumerate((
+        column = 1
+        for key, title, icon, action in (
             ("工作台", "工作台", "grid", self.show_workbench),
             ("草稿箱", "草稿箱", "drafts", self._open_drafts),
             ("日志", "运行日志", "history", self.open_console),
-        ), 1):
-            btn = self._button(row, title, action, icon, width=100 if i == 3 else 86, size=15)
-            btn.grid(row=0, column=i, padx=(0, 18))
+            ("问题", "问题", "issues", self.open_issues),
+        ):
+            btn = self._button(row, title, action, icon, width=100 if key == "日志" else 86, size=15)
+            btn.grid(row=0, column=column, padx=(0, 18))
             line = ctk.CTkFrame(row, height=3, width=1, corner_radius=1, fg_color=Palette.SURFACE)
-            line.grid(row=1, column=i, sticky="ew", padx=(0, 18))
+            line.grid(row=1, column=column, sticky="ew", padx=(0, 18))
             self.nav_lines[key] = line
+            self._header_nav_widgets.append((btn, line))
             if key == "草稿箱":
                 self.drafts_button = btn
             else:
                 self.nav_buttons[key] = btn
+            column += 1
+        # One flexible spacer keeps the utility cluster on the right while the
+        # four page tabs stay with the brand on the left.
+        row.grid_columnconfigure(column, weight=1)
+        column += 1
         self.header_dot = self._label(row, "●", 13, color=Palette.SUCCESS)
-        self.header_dot.grid(row=0, column=5, padx=(0, 6))
-        self._label(row, "本地模式", color=Palette.INK_SOFT).grid(row=0, column=6)
-        ctk.CTkFrame(row, width=1, height=20, fg_color=Palette.HAIRLINE).grid(row=0, column=7, padx=16)
+        self.header_dot.grid(row=0, column=column, padx=(0, 6))
+        self.header_status_label = self._label(row, "本地模式", color=Palette.INK_SOFT)
+        self.header_status_label.grid(row=0, column=column + 1)
+        self.header_separator = ctk.CTkFrame(row, width=1, height=20, fg_color=Palette.HAIRLINE)
+        self.header_separator.grid(row=0, column=column + 2, padx=16)
         self.theme_button = self._button(row, "", self._toggle_theme,
                                          "sun" if self.theme_name == "midnight" else "moon", width=38)
-        self.theme_button.grid(row=0, column=8)
-        for column, label, icon, action in ((9, "帮助", "help", self.show_guide),
-                                             (10, "设置", "gear", self.show_settings)):
+        self.theme_button.grid(row=0, column=column + 3)
+        for offset, (label, icon, action) in enumerate((
+            ("帮助", "help", self.show_guide),
+            ("设置", "gear", self.show_settings),
+        ), 4):
             btn = self._button(row, "", action, icon, width=38)
-            btn.grid(row=0, column=column, padx=(4, 0))
+            btn.grid(row=0, column=column + offset, padx=(4, 0))
             self.nav_buttons[label] = btn
+        self._header_compact = None
 
     def _toggle_theme(self):
         if not self.is_processing:
@@ -390,8 +436,10 @@ class ModernLootTableGUI:
         row = ctk.CTkFrame(self.content, fg_color="transparent", corner_radius=0)
         row.grid(row=0, column=0, sticky="ew", pady=(0, 20))
         row.grid_columnconfigure(0, weight=1)
-        self._label(row, "TaCZ 战利品生成器", FS_DISPLAY, "bold", color=Palette.INK,
-                    height=38).grid(row=0, column=0, sticky="w", padx=(32, 0))
+        ctk.CTkLabel(
+            row, text="TaCZ 战利品生成器", anchor="w", height=42,
+            font=self.fonts.font(FS_HERO, "normal", display=True), text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w", padx=(32, 0))
         self.save_draft_button = self._button(row, "保存草稿", lambda: save_draft_dialog(self),
                                                "save", "secondary", 124, 44, weight="bold")
         self.save_draft_button.grid(row=0, column=1, padx=(0, 12))
@@ -554,73 +602,182 @@ class ModernLootTableGUI:
             text.configure(text_color=colour)
             note.configure(text_color=Palette.MUTED if on else Palette.MUTED_LIGHT)
 
-    def _build_drawer(self):
-        self.drawer = SlideDrawer(self.root, self.fonts, width=560, title="运行日志")
-        body = self.drawer.body
-        body.grid_rowconfigure(1, weight=1)
-        body.grid_columnconfigure(0, weight=1)
+    # ---------------------------------------------------------------- pages
+    def _page_header(self, page, title: str, caption: str):
+        """Shared editorial header: Kai display title, quiet caption, actions."""
+        header = ctk.CTkFrame(page, fg_color="transparent", corner_radius=0)
+        header.grid(row=0, column=0, sticky="ew", padx=48, pady=(28, 18))
+        header.grid_columnconfigure(0, weight=1)
+        title_row = ctk.CTkFrame(header, fg_color="transparent", corner_radius=0)
+        title_row.grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            title_row, text=title, anchor="w", height=44,
+            font=self.fonts.font(FS_HERO, "normal", display=True),
+            text_color=Palette.INK,
+        ).grid(row=0, column=0, sticky="w")
+        ctk.CTkLabel(
+            header, text=caption, anchor="w", justify="left",
+            font=self.fonts.font(FS_BODY, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+        actions = ctk.CTkFrame(header, fg_color="transparent", corner_radius=0)
+        actions.grid(row=0, column=1, rowspan=2, sticky="ne", pady=(4, 0))
+        return title_row, actions
 
-        tabs = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
-        tabs.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 8))
-        tabs.grid_columnconfigure(0, weight=1)
-        self.console_tabs = ctk.CTkSegmentedButton(
-            tabs, values=["日志", "问题"], height=32,
-            font=self.fonts.font(13, "bold", cjk=True), command=self._switch_console_tab,
-            fg_color=Palette.SURFACE_SUNKEN, selected_color=Palette.HAIRLINE_STRONG,
-            selected_hover_color=Palette.MUTED_LIGHT, unselected_color=Palette.SURFACE_SUNKEN,
-            unselected_hover_color=Palette.HAIRLINE, text_color=Palette.INK_SOFT,
+    def _build_log_page(self):
+        page = ctk.CTkFrame(self.page_host, fg_color=Palette.PAGE, corner_radius=0)
+        self.log_page = page
+        page.grid_columnconfigure(0, weight=1)
+        page.grid_rowconfigure(1, weight=1)
+        _title_row, actions = self._page_header(
+            page, "运行日志",
+            "每次运行都从磁盘重新读取枪包；这里按时间记录完整的处理过程。",
         )
-        self.console_tabs.set("日志")
-        self.console_tabs.grid(row=0, column=0, sticky="w")
-        self.console_count = self._label(tabs, "0 个问题", FS_MICRO, "bold", cjk=True, color=Palette.MUTED)
-        self.console_count.grid(row=0, column=1, sticky="e")
+        self.log_export_button = self._button(
+            actions, "导出", self._export_log, "save", "secondary",
+            width=86, height=34, size=13,
+        )
+        self.log_export_button.grid(row=0, column=0, padx=(0, 6))
+        self.log_clear_button = self._button(
+            actions, "清空", self.clear_log, kind="ghost", width=72, height=34, size=13,
+        )
+        self.log_clear_button.grid(row=0, column=1)
 
-        self.log_text = self._console_text()
-        self.log_text.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        self.log_text.tag_config("ERROR", foreground=Palette.DANGER)
-        self.log_text.tag_config("WARNING", foreground=Palette.WARNING)
-        self.log_text.tag_config("SUCCESS", foreground=Palette.SUCCESS)
-        self.log_text.tag_config("INFO", foreground=Palette.CONSOLE_TEXT)
+        card = TechCard(page, self.fonts, padding=0, elevation=0.9, inset=12)
+        card.grid(row=1, column=0, sticky="nsew", padx=48, pady=(0, 30))
+        card.inner.grid_columnconfigure(0, weight=1)
+        card.inner.grid_rowconfigure(1, weight=1)
 
-        # One independent, scrollable card per issue category.
-        self.issue_board = IssueBoard(body, self.fonts)
-        self.issue_board.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 8))
-        self.issue_board.grid_remove()
+        meta = ctk.CTkFrame(card.inner, fg_color="transparent", corner_radius=0)
+        meta.grid(row=0, column=0, sticky="ew", padx=20, pady=(14, 8))
+        meta.grid_columnconfigure(0, weight=1)
+        left = ctk.CTkFrame(meta, fg_color="transparent", corner_radius=0)
+        left.grid(row=0, column=0, sticky="w")
+        self.log_status_dot = ctk.CTkFrame(
+            left, width=8, height=8, corner_radius=4, fg_color=Palette.MUTED_LIGHT,
+        )
+        self.log_status_dot.grid(row=0, column=0, padx=(0, 8))
+        self.log_status_label = ctk.CTkLabel(
+            left, text="准备就绪", anchor="w", height=22,
+            font=self.fonts.font(FS_MICRO, "bold", cjk=True), text_color=Palette.INK_SOFT,
+        )
+        self.log_status_label.grid(row=0, column=1, sticky="w")
+        self.log_count_label = ctk.CTkLabel(
+            left, text="0 条记录", anchor="w", height=22,
+            font=self.fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
+        )
+        self.log_count_label.grid(row=0, column=2, sticky="w", padx=(14, 0))
+
+        follow = ctk.CTkFrame(meta, fg_color="transparent", corner_radius=0)
+        follow.grid(row=0, column=1, sticky="e")
+        ctk.CTkLabel(
+            follow, text="跟随最新", anchor="e", height=22,
+            font=self.fonts.font(FS_MICRO, cjk=True), text_color=Palette.MUTED,
+        ).grid(row=0, column=0, padx=(0, 8))
+        self.log_follow_toggle = Toggle(follow, self.log_follow_var, self._toggle_log_follow)
+        self.log_follow_toggle.grid(row=0, column=1)
+
+        self.log_view = LogView(card.inner, self.fonts, self.log_follow_var)
+        self.log_view.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 18))
+        # The raw Tk text remains available to tests and copy helpers.
+        self.log_text = self.log_view.text_widget
+        self._refresh_log_meta()
+        self._refresh_log_state()
+
+    def _build_issues_page(self):
+        page = ctk.CTkFrame(self.page_host, fg_color=Palette.PAGE, corner_radius=0)
+        self.issues_page = page
+        page.grid_columnconfigure(0, weight=1)
+        page.grid_rowconfigure(1, weight=1)
+        title_row, actions = self._page_header(
+            page, "问题",
+            "按类别核对本次生成；每一行保持单行，长枪械 ID 可横向滚动。",
+        )
+        self.issue_summary = ctk.CTkLabel(
+            title_row, text="暂无问题", anchor="w", height=24,
+            font=self.fonts.font(FS_MICRO, "bold", cjk=True), text_color=Palette.MUTED,
+            fg_color=Palette.SURFACE_ALT, corner_radius=RADIUS_PILL, padx=12,
+        )
+        self.issue_summary.grid(row=0, column=1, sticky="w", padx=(16, 0), pady=(12, 0))
+        self.issues_export_button = self._button(
+            actions, "导出", self._export_issues, "save", "secondary",
+            width=86, height=34, size=13,
+        )
+        self.issues_export_button.grid(row=0, column=0, padx=(0, 6))
+        self.issues_clear_button = self._button(
+            actions, "清空", self._clear_issues_clicked, kind="ghost",
+            width=72, height=34, size=13,
+        )
+        self.issues_clear_button.grid(row=0, column=1)
+
+        self.issue_board = IssueBoard(page, self.fonts)
+        self.issue_board.grid(row=1, column=0, sticky="nsew", padx=48, pady=(0, 30))
         self.issue_board.render(self.issue_book)
         self._refresh_issue_count()
 
-        footer = ctk.CTkFrame(body, fg_color="transparent", corner_radius=0)
-        footer.grid(row=2, column=0, sticky="ew", padx=14, pady=(0, 14))
-        footer.grid_columnconfigure(0, weight=1)
-        self.console_hint = self._label(
-            footer, "Ctrl+C 复制 · Esc 关闭", FS_XS, cjk=True,
-            color=Palette.MUTED_LIGHT,
-        )
-        self.console_hint.grid(row=0, column=0, sticky="w")
-        self._button(footer, "导出", self._export_console, width=64, height=30, size=13).grid(
-            row=0, column=1, padx=(0, 4))
-        ctk.CTkButton(
-            footer, text="清空", width=64, height=30, font=self.fonts.font(13, cjk=True),
-            command=self.clear_log, **flat_button_kwargs("secondary"),
-        ).grid(row=0, column=2)
-
-    def _export_console(self):
-        issues = self.console_tabs.get() == "问题"
-        content = (
-            self.issue_book.as_text() if issues
-            else self.log_text.get("1.0", "end-1c")
-        )
+    def _export_log(self):
+        content = self.log_view.text()
+        if not content.strip():
+            self.notify("还没有可导出的日志", "WARNING")
+            return
         filename = filedialog.asksaveasfilename(
-            parent=self.root, title="导出问题" if issues else "导出日志", defaultextension=".log",
-            initialfile="pulses-loom-issues.log" if issues else "pulses-loom.log",
+            parent=self.root, title="导出日志", defaultextension=".log",
+            initialfile="pulses-loom.log",
             filetypes=[("日志文件", "*.log"), ("文本文件", "*.txt")],
         )
         if filename:
             try:
                 Path(filename).write_text(content, encoding="utf-8")
-                self.notify("导出成功", "SUCCESS")
+                self.notify("日志已导出", "SUCCESS")
             except OSError as exc:
                 self.notify(str(exc), "ERROR")
+
+    def _export_issues(self):
+        content = self.issue_book.as_text()
+        if not content.strip():
+            self.notify("还没有可导出的问题", "WARNING")
+            return
+        filename = filedialog.asksaveasfilename(
+            parent=self.root, title="导出问题", defaultextension=".log",
+            initialfile="pulses-loom-issues.log",
+            filetypes=[("日志文件", "*.log"), ("文本文件", "*.txt")],
+        )
+        if filename:
+            try:
+                Path(filename).write_text(content, encoding="utf-8")
+                self.notify("问题清单已导出", "SUCCESS")
+            except OSError as exc:
+                self.notify(str(exc), "ERROR")
+
+    def _toggle_log_follow(self):
+        if self.log_follow_var.get() and hasattr(self, "log_view"):
+            self.log_view.see_end()
+
+    def _refresh_log_meta(self):
+        count = len(getattr(self, "_log_entries", ()))
+        if hasattr(self, "log_count_label"):
+            self.log_count_label.configure(text=f"{count} 条记录")
+        for name in ("log_export_button", "log_clear_button"):
+            button = getattr(self, name, None)
+            if button is not None:
+                try:
+                    button.configure(state="normal" if count else "disabled")
+                except Exception:
+                    pass
+
+    def _refresh_log_state(self):
+        if not hasattr(self, "log_status_label"):
+            return
+        try:
+            if self.is_processing:
+                colour, text = Palette.ACTION, "正在运行"
+            elif getattr(self, "_completed", False):
+                colour, text = Palette.SUCCESS, "生成完成"
+            else:
+                colour, text = Palette.MUTED_LIGHT, "准备就绪"
+            self.log_status_dot.configure(fg_color=colour)
+            self.log_status_label.configure(text=text)
+        except Exception:
+            pass
 
     def _build_inventory_drawer(self):
         self.inventory_drawer = SlideDrawer(self.root, self.fonts, width=520, title="枪包清单")
@@ -733,25 +890,25 @@ class ModernLootTableGUI:
         self.inventory_summary.configure(text="扫描失败")
         self.notify(message, "ERROR")
 
-    def _console_text(self):
-        # 14px is the smallest comfortable size for reading CJK gun ids while
-        # cross-checking a run; the old 12px was painful on a 125% display.
-        return ctk.CTkTextbox(
-            self.drawer.body, fg_color=Palette.CONSOLE, border_width=1,
-            border_color=Palette.HAIRLINE, corner_radius=RADIUS_SM, font=self.fonts.font(FS_ROW, mono=True),
-            text_color=Palette.CONSOLE_TEXT,
-            scrollbar_button_color=Palette.CONSOLE_LINE,
-            scrollbar_button_hover_color=Palette.CONSOLE_LINE,
-            wrap="word",
-        )
-
     # --------------------------------------------------------- issue console
     def _refresh_issue_count(self):
-        if hasattr(self, "console_count"):
+        total = self.issue_book.total
+        categories = self.issue_book.category_count
+        if hasattr(self, "issue_summary"):
             try:
-                self.console_count.configure(text=f"{self.issue_book.total} 个问题")
+                self.issue_summary.configure(
+                    text="暂无问题" if not total else f"{total} 条 · {categories} 类",
+                    text_color=Palette.MUTED if not total else Palette.INK_SOFT,
+                )
             except Exception:
                 pass
+        for name in ("issues_export_button", "issues_clear_button"):
+            button = getattr(self, name, None)
+            if button is not None:
+                try:
+                    button.configure(state="normal" if total else "disabled")
+                except Exception:
+                    pass
 
     def _schedule_issue_render(self):
         if self._issue_render_pending:
@@ -798,6 +955,8 @@ class ModernLootTableGUI:
         self.root.bind("<Control-Return>", lambda _e: self.start_processing())
         self.root.bind("<Control-l>", lambda _e: self.open_console())
         self.root.bind("<Control-L>", lambda _e: self.open_console())
+        self.root.bind("<Control-i>", lambda _e: self.open_issues())
+        self.root.bind("<Control-I>", lambda _e: self.open_issues())
         self.root.bind("<Control-grave>", lambda _e: self.open_console())
         self.root.bind("<Control-s>", lambda _e: self.save_draft_button.invoke())
         self.root.bind("<Escape>", lambda _e: self.show_workbench())
@@ -928,6 +1087,7 @@ class ModernLootTableGUI:
         else:
             self.stop_button.grid_remove()
             self.start_button.grid()
+        self._refresh_log_state()
 
     def sync_workbench(self):
         """Reconcile controls after a selection, workspace change or draft restore."""
@@ -1317,15 +1477,17 @@ class ModernLootTableGUI:
         self.root.after(80, poll)
 
     def _add_log_message(self, message, level):
-        self._append_text(self.log_text, message, (level,))
-        compact = " ".join(message.split())
+        level = str(level or "INFO")
+        self._log_entries.append((str(message), level))
+        if len(self._log_entries) > 20000:
+            del self._log_entries[:len(self._log_entries) - 20000]
+        if hasattr(self, "log_view"):
+            self.log_view.append(message, level)
+        compact = " ".join(str(message).split())
         body = re.sub(r"^\[\d{2}:\d{2}:\d{2}\]\s*", "", compact)
         if compact and not re.fullmatch(r"[-=_]{3,}", body):
             self._write_activity(compact, level)
-        try:
-            self.log_text.see("end")
-        except Exception:
-            pass
+        self._refresh_log_meta()
 
     def _add_issue_message(self, key, message):
         if not self.issue_book.add(key, message):
@@ -1335,31 +1497,27 @@ class ModernLootTableGUI:
         self._write_activity(message, "ERROR")
         self._schedule_issue_render()
 
-    def _switch_console_tab(self, value):
-        if value == "问题":
-            self.log_text.grid_remove()
-            self.issue_board.grid()
-            self._render_issues()
-            self.console_hint.configure(text="每类独立滚动 · 条目不换行")
-        else:
-            self.issue_board.grid_remove()
-            self.log_text.grid()
-            self.log_text.see("end")
-            self.console_hint.configure(text="Ctrl+C 复制 · Esc 关闭")
-
     def clear_error_entries(self):
         self.issue_book.clear()
         self._error_count = 0
         try:
             self._render_issues()
-            self.console_count.configure(text="0 个问题")
+            self._refresh_issue_count()
         except Exception:
             pass
 
-    def clear_log(self, notify=True):
-        self._clear_text(self.log_text)
+    def _clear_issues_clicked(self):
+        if not self.issue_book.total:
+            return
         self.clear_error_entries()
+        self.notify("问题已清空", "INFO")
+
+    def clear_log(self, notify=True):
+        self._log_entries.clear()
+        if hasattr(self, "log_view"):
+            self.log_view.clear()
         self._preview_lines = []
+        self._refresh_log_meta()
         if notify:
             self._write_activity("日志已清空")
             self.notify("日志已清空", "INFO")
@@ -1406,6 +1564,7 @@ class ModernLootTableGUI:
                 "actions": actions,
                 "nav": nav,
                 "settings_open": bool(getattr(self, "_settings_open", False)),
+                "page": getattr(self, "_page_name", None) or "workbench",
                 "theme": self.theme_name,
                 "status": self.status_label.cget("text") if hasattr(self, "status_label") else "",
                 "processing": bool(getattr(self, "is_processing", False)),
@@ -1423,53 +1582,77 @@ class ModernLootTableGUI:
             pass
 
     def _set_nav_active(self, active: str):
+        labels = {"settings": "设置"}
+        active = labels.get(active, active)
         for key, indicator in self.nav_lines.items():
             indicator.configure(fg_color=Palette.ACTION if key == active else Palette.SURFACE)
-            button = self.drafts_button if key == "草稿箱" else self.nav_buttons[key]
-            button.configure(text_color=Palette.INK if key == active else Palette.MUTED)
-        self.nav_buttons["工作台"].configure(image=self.art("grid-active" if active == "工作台" else "grid"))
-        self.nav_buttons["设置"].configure(fg_color="transparent")
+            button = self.drafts_button if key == "草稿箱" else self.nav_buttons.get(key)
+            if button is not None:
+                button.configure(text_color=Palette.INK if key == active else Palette.MUTED)
+        workbench = self.nav_buttons.get("工作台")
+        if workbench is not None:
+            workbench.configure(image=self.art("grid-active" if active == "工作台" else "grid"))
 
-    def _sync_drawer_nav(self):
-        self._set_nav_active("日志" if self.drawer.is_open else "设置" if self._settings_open else "工作台")
+    def _page_frames(self):
+        return {"settings": self.settings_page, "日志": self.log_page, "问题": self.issues_page}
 
-    def show_settings(self):
-        if self.is_processing:
+    def _show_page(self, name: str):
+        frames = self._page_frames()
+        if name not in frames:
+            return
+        if name == "settings" and self.is_processing:
             self.notify("生成任务进行中，完成后再打开设置", "WARNING")
             return
-        if self._settings_open:
+        if self._page_name == name:
             return
-        self._settings_open = True
-        self._set_nav_active("设置")
         try:
-            self.drawer.close()
             self.inventory_drawer.close()
         except Exception:
             pass
+        if self._page_name in frames:
+            old = frames[self._page_name]
+            set_subtree_focusable(old, False)
+            old.place_forget()
+        target = frames[name]
         width = self._page_width()
-        self.settings_page.place(x=width, y=0, relwidth=1, relheight=1)
-        set_subtree_focusable(self.settings_page, True)
-        self.settings_page.lift()
+        target.place(x=width, y=0, relwidth=1, relheight=1)
+        set_subtree_focusable(target, True)
+        target.lift()
+        self._page_name = name
+        self._settings_open = name == "settings"
+        self._set_nav_active(name)
         self.root.update_idletasks()
-        self._layout_settings_cards(self.settings_page.winfo_width())
-        self._animate_page(0)
+        if name == "settings":
+            self._layout_settings_cards(target.winfo_width())
+        elif name == "问题":
+            self._render_issues()
+        elif name == "日志" and self.log_follow_var.get():
+            self.log_view.see_end()
+        self._animate_page(target, 0)
         self._publish_ui_probe()
+
+    def show_settings(self):
+        self._show_page("settings")
 
     def show_workbench(self):
-        self.drawer.close()
-        self.inventory_drawer.close()
+        try:
+            self.inventory_drawer.close()
+        except Exception:
+            pass
         self._set_nav_active("工作台")
-        if not self._settings_open:
+        if self._page_name is None:
             return
+        frame = self._page_frames()[self._page_name]
+        self._page_name = None
         self._settings_open = False
-        self._animate_page(self._page_width(), close=True)
+        self._animate_page(frame, self._page_width(), close=True)
         self._publish_ui_probe()
 
-    def _animate_page(self, target_x: int, close: bool = False):
+    def _animate_page(self, page, target_x: int, close: bool = False):
         self._page_anim_token += 1
         token = self._page_anim_token
         try:
-            start_x = self.settings_page.winfo_x()
+            start_x = page.winfo_x()
         except Exception:
             start_x = target_x
         steps = 16
@@ -1481,14 +1664,14 @@ class ModernLootTableGUI:
             eased = 1 - (1 - t) ** 3
             x = int(start_x + (target_x - start_x) * eased)
             try:
-                self.settings_page.place_configure(x=x)
+                page.place_configure(x=x)
             except Exception:
                 return
             if i < steps:
                 self.root.after(14, lambda: tick(i + 1))
             elif close:
-                set_subtree_focusable(self.settings_page, False)
-                self.settings_page.place_forget()
+                set_subtree_focusable(page, False)
+                page.place_forget()
 
         tick()
 
@@ -1502,8 +1685,8 @@ class ModernLootTableGUI:
         header.grid(row=0, column=0, sticky="ew", padx=(68, 22), pady=(14, 8))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            header, text="设置", anchor="w", height=28,
-            font=self.fonts.font(FS_DISPLAY, "bold", cjk=True), text_color=Palette.INK,
+            header, text="设置", anchor="w", height=44,
+            font=self.fonts.font(FS_HERO, "normal", display=True), text_color=Palette.INK,
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
             header, text="外观、生成默认值与工作区。常用开关仍留在工作台。",
@@ -1773,15 +1956,6 @@ class ModernLootTableGUI:
         except Exception as exc:
             self.notify(str(exc), "ERROR")
 
-    def _console_snapshot(self, limit: int = 400) -> list[str]:
-        """Copy current console text so a rebuild does not erase history."""
-        try:
-            content = self.log_text.get("1.0", "end-1c")
-        except Exception:
-            return []
-        lines = [line for line in content.splitlines() if line.strip()]
-        return lines[-limit:]
-
     def _restore_progress_view(self, state: dict) -> None:
         same_target = (self.workspace_root, self.current_save.get(), self.current_datapack.get()) == (
             state["workspace_root"], state["save"], state["datapack"]
@@ -1797,12 +1971,14 @@ class ModernLootTableGUI:
             self.open_output_button.grid()
         self._preview_lines = state["activity"]
         self._draw_activity()
-        for line in state["log_lines"]:
-            self._append_text(self.log_text, line)
-        # The issue book survives a theme rebuild; re-render it under its
-        # category headings instead of re-appending flattened lines.
+        # The log and issue books survive a theme rebuild; redraw them in the
+        # freshly built widgets rather than copying flattened text.
+        if hasattr(self, "log_view"):
+            self.log_view.replace(self._log_entries)
+            self._refresh_log_meta()
         self._render_issues()
         self._refresh_issue_count()
+        self._refresh_log_state()
 
     def _restart_with_theme(self, palette_name: str):
         """Rebuild the widget tree in place when the theme changes.
@@ -1816,7 +1992,7 @@ class ModernLootTableGUI:
         if self.is_processing:
             self.notify("生成任务进行中，完成后再切换主题", "WARNING")
             return
-        reopen_settings = self._settings_open
+        reopen_page = self._page_name
         # Capture the full workbench state before the widget tree is replaced;
         # without this a theme change would silently fall back to the default
         # runtime workspace and could scan the wrong tacz directory.
@@ -1835,7 +2011,6 @@ class ModernLootTableGUI:
             "packages": (getattr(self, "total_processed", 0), getattr(self, "total_packages", 0)),
             "completed": self._completed or bool(self.gun_loot_table_path),
             "activity": list(getattr(self, "_preview_lines", [])),
-            "log_lines": self._console_snapshot(),
         }
         self.settings["theme_mode"] = self.theme_mode
         self.settings["light_palette"] = self.light_palette
@@ -1852,6 +2027,7 @@ class ModernLootTableGUI:
                 except Exception:
                     pass
             self._settings_open = False
+            self._page_name = None
             self._build_ui()
             self._install_compat_aliases()
             self._bind_shortcuts()
@@ -1866,8 +2042,8 @@ class ModernLootTableGUI:
                 self.update_output_paths()
             self._restore_progress_view(state)
             self.root.update_idletasks()
-            if reopen_settings:
-                self.root.after(120, self.show_settings)
+            if reopen_page:
+                self.root.after(120, lambda target=reopen_page: self._show_page(target))
         except Exception as exc:
             print(f"主题切换失败: {exc}")
 
@@ -1888,24 +2064,14 @@ class ModernLootTableGUI:
             pass
 
     def open_console(self):
-        if getattr(self, "_settings_open", False):
-            self.show_workbench()
-        try:
-            self.inventory_drawer.close()
-        except Exception:
-            pass
-        self._set_nav_active("日志")
-        self.drawer.open()
-        self.console_tabs.set("日志")
-        self._switch_console_tab("日志")
+        self._show_page("日志")
+
+    def open_issues(self):
+        self._show_page("问题")
 
     def open_inventory(self):
-        if getattr(self, "_settings_open", False):
+        if self._page_name is not None:
             self.show_workbench()
-        try:
-            self.drawer.close()
-        except Exception:
-            pass
         self._refresh_inventory()
         self._set_nav_active("工作台")
         self.inventory_drawer.open()
@@ -2349,6 +2515,7 @@ class ModernLootTableGUI:
             self.status_label.configure(text="已停止" if cancelled else "生成失败")
             self.notify(message or "处理失败", "WARNING" if cancelled else "ERROR", 3600)
             self.log(message or "处理失败", "WARNING" if cancelled else "ERROR")
+        self._refresh_log_state()
 
     def _start_elapsed(self):
         self._elapsed_token = getattr(self, "_elapsed_token", 0) + 1
@@ -2396,8 +2563,8 @@ class ModernLootTableGUI:
             "1. 将 Pulses Loom 放在整合包目录，确保旁边有 saves/ 与 tacz/。\n"
             "2. 选择存档与数据包；没有数据包时可新建。\n"
             "3. 生成内容默认全开；右上角“设置”可改主题、线程与黑名单。\n"
-            "4. 点击“开始生成”。控制台会显示完整日志与问题。\n\n"
-            "快捷键：Ctrl+Enter 开始，Ctrl+L 打开控制台，Ctrl+S 保存草稿。"
+            "4. 点击“开始生成”。“运行日志”记录完整过程，“问题”页按类别列出需要核对的内容。\n\n"
+            "快捷键：Ctrl+Enter 开始 · Ctrl+L 运行日志 · Ctrl+I 问题 · Ctrl+S 保存草稿。"
         )
         dialog = ChoiceDialog(self.root, self.fonts, "怎么用", text, yes="知道了", no="", width=520)
         self.root.wait_window(dialog)

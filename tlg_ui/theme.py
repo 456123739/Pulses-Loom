@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import tkinter.font as tkfont
 
+from .fonts import DISPLAY_FAMILY, register_bundled_display_font
+
 
 class Palette:
     # Canvas / surfaces
@@ -216,6 +218,8 @@ class TypeBook:
     """
 
     def __init__(self, root):
+        # Load the bundled Kai display face before Tk enumerates families.
+        register_bundled_display_font()
         families = set(tkfont.families(root))
         self.ui = self._pick(
             families,
@@ -236,6 +240,14 @@ class TypeBook:
              "Droid Sans Fallback"],
             self.ui,
         )
+        # Display titles only: a real Kai (楷书) face carries the brand voice.
+        # Controls, labels, data and anything small stay on the UI/mono faces.
+        self.display = self._pick(
+            families,
+            [DISPLAY_FAMILY, "LXGW WenKai", "LXGW WenKai Screen",
+             "Kaiti SC", "STKaiti", "KaiTi", "楷体", "AR PL UKai CN"],
+            self.cjk,
+        )
 
     @staticmethod
     def _pick(families, preferred, fallback):
@@ -244,8 +256,11 @@ class TypeBook:
                 return name
         return fallback
 
-    def font(self, size=13, weight="normal", mono=False, cjk=False):
-        family = self.mono if mono else (self.cjk if cjk else self.ui)
+    def font(self, size=13, weight="normal", mono=False, cjk=False, display=False):
+        if display:
+            family = self.display
+        else:
+            family = self.mono if mono else (self.cjk if cjk else self.ui)
         return (family, size, weight)
 
 
@@ -264,6 +279,7 @@ FS_ROW = 14
 FS_HEADING = 15
 FS_TITLE = 20
 FS_DISPLAY = 24
+FS_HERO = 30
 
 
 def flat_button_kwargs(kind="primary"):

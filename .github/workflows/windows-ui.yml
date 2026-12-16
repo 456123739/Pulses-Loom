@@ -38,6 +38,11 @@ jobs:
             --exe ui_workspace/Pulses-Loom.exe `
             --workdir ui_workspace `
             --out ui-evidence
+      - name: Bundled Kai display font (native Windows Tk)
+        shell: pwsh
+        run: |
+          $env:DISPLAY = "win32"
+          python tests/display_font_contract.py
       - name: Duplicate decision dialog (native Windows Tk)
         shell: pwsh
         run: |

@@ -1,13 +1,21 @@
-"""Render test for the independent, scrollable issue cards (问题 tab)."""
+"""Render test for the issue page: responsive cards, one line per id, scroll."""
 from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+
+def pump(root, seconds=0.35):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        root.update()
+        time.sleep(0.02)
 
 
 def main() -> int:
@@ -23,7 +31,7 @@ def main() -> int:
     apply_theme("ink")
     ctk.set_appearance_mode("light")
     root = ctk.CTk()
-    root.geometry("560x620+0+0")
+    root.geometry("1100x720+0+0")
     root.update()
     fonts = TypeBook(root)
 
@@ -42,21 +50,17 @@ def main() -> int:
     board = IssueBoard(root, fonts)
     board.pack(fill="both", expand=True, padx=20, pady=20)
     board.render(book)
-    root.update()
-    try:
-        root.update_idletasks()
-    except Exception:
-        pass
+    pump(root, 0.5)
 
     assert len(board._cards) == 4, len(board._cards)
+    assert board._scroll is None, "four categories should use the equal-height grid"
     heights = [card.winfo_height() for card in board._cards.values()]
-    assert min(heights) > 60, heights
-    assert max(heights) - min(heights) <= 4, f"cards should share height equally: {heights}"
+    assert min(heights) > 100, heights
+    assert max(heights) - min(heights) <= 6, f"cards should share height equally: {heights}"
 
     for key, card in board._cards.items():
         assert card.text.cget("wrap") == "none", key
         assert card.text.winfo_ismapped(), key
-        assert card.vbar.winfo_ismapped() and card.hbar.winfo_ismapped(), key
         # One physical line per entry: joined with newlines and no wrap.
         row = int(card.text.index("end-1c").split(".")[0])
         assert row == book.count(key), (key, row, book.count(key))
@@ -74,12 +78,14 @@ def main() -> int:
         except Exception:
             pass
 
+    # A short card should not show scrollbars; overflowing cards must.
+    type_card = board._cards["type"]
+    assert not type_card._hbar_shown and not type_card._vbar_shown, "short card bars"
+    assert not type_card.hbar.winfo_ismapped() and not type_card.vbar.winfo_ismapped()
+
     ammo_card = board._cards["ammo"]
-    # The long identifier must overflow horizontally, not wrap; y overflows too
-    # because the card shows fewer lines than the 12 entries it holds.
-    assert ammo_card.text.xview()[1] < 1.0, "long row should be horizontally scrollable"
-    assert ammo_card.text.yview()[1] < 1.0, "overflowing list should be vertically scrollable"
-    # The scrollbars drive a read-only Text; prove both views really move.
+    assert ammo_card._hbar_shown and ammo_card._vbar_shown, "long ammo list should show both"
+    assert ammo_card.hbar.winfo_ismapped() and ammo_card.vbar.winfo_ismapped()
     ammo_card.text.yview_moveto(0.5)
     assert ammo_card.text.yview()[0] > 0.0, "vertical scrolling is blocked"
     ammo_card.text.yview_moveto(0.0)
@@ -91,15 +97,29 @@ def main() -> int:
     before = id(ammo_card)
     book.add("ammo", "tacz:late_arrival")
     board.render(book)
-    root.update()
+    pump(root, 0.2)
     assert id(board._cards["ammo"]) == before, "same key set must reuse cards"
     row = int(board._cards["ammo"].text.index("end-1c").split(".")[0])
     assert row == book.count("ammo")
 
+    # A narrow, short window switches to one readable column in the outer
+    # scroller.  This also proves old column weights are cleared when the
+    # layout drops from two columns to one.
+    root.geometry("860x600+0+0")
+    pump(root, 0.4)
+    assert board._columns == 1, board._columns
+    assert board._scroll is not None, "short one-column board should scroll"
+    page_width = board.winfo_width()
+    for card in board._cards.values():
+        assert card.winfo_width() > page_width - 80, (card.winfo_width(), page_width)
+    root.geometry("1100x720+0+0")
+    pump(root, 0.4)
+    assert board._columns == 2 and board._scroll is None, "wide board should return to the grid"
+
     # A fifth category keeps cards readable and scrolls the board itself.
     book.add("texture", "pack:missing_texture")
     board.render(book)
-    root.update()
+    pump(root, 0.4)
     assert len(board._cards) == 5
     assert board._scroll is not None, "five categories should use the scrollable board"
     for card in board._cards.values():

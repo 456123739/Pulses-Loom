@@ -315,6 +315,35 @@ def main() -> int:
             back_to_workbench = back_to_workbench and not bool(read_probe(workdir).get("settings_open"))
         report["back_to_workbench"] = back_to_workbench
 
+        # The log and issues pages are first-class pages now.  Visit each one
+        # with a real mouse click and keep a screenshot as evidence.
+        report["pages"] = {}
+        for order, (label, page, prefix) in enumerate(
+            (("运行日志", "日志", "08-log"), ("问题", "问题", "09-issues")), start=1
+        ):
+            probe = read_probe(workdir)
+            point = probe.get("nav", {}).get(label)
+            opened = False
+            if point:
+                for attempt in range(3):
+                    click_client(point[0], point[1])
+                    if wait_probe(workdir, "page", page, 3.0):
+                        opened = True
+                        break
+                page_frames, page_sigs = capture_sequence(
+                    out / "frames", prefix, 1.2, 0.07
+                )
+                report["frames"][prefix] = {
+                    "count": len(page_frames),
+                    "signatures": page_sigs,
+                }
+                grab(window_rect(hwnd)).save(out / f"{prefix}.png")
+            report["pages"][label] = opened
+        if workbench_xy:
+            click_client(workbench_xy[0], workbench_xy[1])
+            wait_probe(workdir, "page", "workbench", 3.0)
+            time.sleep(0.3)
+
         # Build one contact sheet so reviewers do not have to open every frame.
         selected = [Path(path) for path in frames[::max(1, len(frames) // 12)]][:12]
         if selected:
@@ -337,12 +366,13 @@ def main() -> int:
         report["outputs"] = outputs
         report["expected_outputs"] = expected
         report["process_alive"] = proc.poll() is None
-        grab(window_rect(hwnd)).save(out / "08-outputs.png")
+        grab(window_rect(hwnd)).save(out / "10-outputs.png")
 
         # High-frequency capture must not be a single static frame.
         run_sigs = report["frames"]["run"]["signatures"]
         unique = len({tuple(item[0]) for item in run_sigs})
         report["run_unique_frames"] = unique
+        pages_ok = bool(report["pages"].get("运行日志")) and bool(report["pages"].get("问题"))
         passed = (
             unique >= 2
             and report["drag"]["moved"]
@@ -350,6 +380,7 @@ def main() -> int:
             and report["process_alive"]
             and report["settings_opened"]
             and report["back_to_workbench"]
+            and pages_ok
         )
         report["status"] = "passed" if passed else "failed"
         report["finished_at"] = datetime.now().isoformat()
@@ -361,6 +392,7 @@ def main() -> int:
             "outputs": outputs,
             "settings_opened": report.get("settings_opened"),
             "back_to_workbench": report.get("back_to_workbench"),
+            "pages": report.get("pages"),
         }, ensure_ascii=False))
         return 0 if report["status"] == "passed" else 1
     except Exception as exc:

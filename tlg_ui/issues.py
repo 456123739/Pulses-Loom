@@ -106,6 +106,10 @@ class IssueBook:
     def total(self) -> int:
         return sum(len(entries) for entries in self._entries.values())
 
+    @property
+    def category_count(self) -> int:
+        return sum(1 for entries in self._entries.values() if entries)
+
     def sections(self):
         """Yield ``(category, [entries])`` for non-empty categories, in order."""
         for category in CATEGORIES:

@@ -1,6 +1,30 @@
 # 变更记录
 
-## 未发布
+## Pulses Loom v1.5.0 (2026-12-16)
+
+### 独立页面
+- 「运行日志」与「问题」从抽屉/标签页升级为顶部导航的两个一级页面；日志抽屉代码与旧的控制台标签切换已移除。
+- 日志页：圆角控制台面板，按 INFO / SUCCESS / WARNING / ERROR 着色，时间戳弱化、阶段行加粗；保留「导出」「清空」「跟随最新」控制。
+- 问题页：整页按类别组织的 `TechCard` 卡片；页头显示总条数、类别数、导出与清空；空状态显示楷书「还没有问题」。
+
+### 楷书展示字体
+- 页面标题与空状态由行楷（已被否决）改为楷书；随包提供 `Pulses Kai Display`，为 LXGW WenKai v1.530 的子集并改名（SIL OFL 1.1）。
+- 字体只在标题/空状态使用；正文、按钮、枪械 ID 仍是界面无衬线与等宽字体，不牺牲可读性。
+- Windows 用 `AddFontResourceExW(..., FR_PRIVATE)` + `SendMessageTimeoutW` 注册；Linux 用 fontconfig `FcConfigAppFontAddFile`；macOS 退回系统楷体。注册失败不会阻塞启动。
+- 新增 `scripts/build_display_font.py` 与 `assets/fonts/README.md`；许可证 `assets/fonts/OFL-LXGWWenKai.txt` 随仓库提交。
+
+### 问题页布局
+- ≤4 类且页面足够高时：2 列等高网格，全部同屏；少于/多于 4 类或窗口变窄、变矮时：单列，由外层滚动，卡片按内容自然长高（单行行高最多 5 行）。
+- 卡片滚动条改为**内容驱动的确定性测量**：短列表不显示滚动条，真正溢出才显示；修复此前基于 `xview/yview` 自动隐藏造成的回调递归/挂起问题。
+- 单行 `wrap="none"`、长枪械 ID 横向滚动、中英文条目的字体区分均保留。
+- 修复从 2 列变 1 列时旧列权重未清除导致卡片只占半宽的问题（860px 窗口下最明显）。
+
+### 测试与自动化
+- `tests/run_all.py` 增至 20 项：新增 `display_font_contract.py`；更新 `issue_board_smoke.py` 覆盖 2 列、单列、外层滚动、滚动条按需显示和旧列权重回归。
+- `tests/ui_probe_contract.py` 断言「问题」导航键与日志/问题/工作台页面切换。
+- Windows 自动化新增：真实鼠标点击「运行日志」「问题」并保存截图；在 Windows Tk 下验证随包字体的私有注册。`tests/run_all.py` 本地新增项已全部通过。
+
+## Pulses Loom v1.4.4
 
 ### Windows 自动化竞态（v1.4.4）
 - CustomTkinter 在 Windows 上构造顶层窗口时会处理事件，自动化可能拿到尚未构造完的重复包弹窗。

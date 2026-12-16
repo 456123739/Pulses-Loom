@@ -1,9 +1,9 @@
 """
- Pulses Loom v1.4.4 · TaCZ 战利品表生成器（Tkinter 兼容入口）
+ Pulses Loom v1.5.0 · TaCZ 战利品表生成器（Tkinter 兼容入口）
  完整版 - 所有功能完整
  作者: NimShade & DeepSeek
  创作日期: 26.9.25
- 版本号: Pulses Loom v1.4.4（由 NTLG Public v6.0.6 升级改名）
+ 版本号: Pulses Loom v1.5.0（由 NTLG Public v6.0.6 升级改名）
  v6.0.6 更新内容:
  1. 修复重复枪包误判：只按枪械命名空间 + 内容哈希比对
  2. 共享目录（lrtactical）与杂项文件（desktop.ini）不再参与判定
@@ -86,7 +86,7 @@ from tlg.domain.duplicates import (
 
 # ==================== 产品信息 ====================
 APP_NAME = "Pulses Loom"
-APP_VERSION = "1.4.4"
+APP_VERSION = "1.5.0"
 APP_AUTHOR = "Pulses0 Studio"
 APP_DESCRIPTION = "TaCZ loot table workbench"
 
