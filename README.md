@@ -134,6 +134,8 @@ NTLG-v6.spec             # v6 旧打包配置（保留）
 ## 文档
 
 - [现状审计](docs/audit/AUDIT.md)
+- [Windows 实机 UI 证据](docs/audit/WINDOWS_UI.md)
+- [展示字体与许可](assets/fonts/README.md)
 - [UI 三版本对比](docs/audit/UI_VARIANTS.md)
 - [行为契约](docs/architecture/BEHAVIOR_CONTRACT.md)
 - [目标架构](docs/architecture/TARGET_ARCHITECTURE.md)

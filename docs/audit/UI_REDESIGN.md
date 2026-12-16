@@ -111,3 +111,7 @@ PR #1 给了一套新的工作台（顶部导航、图标、昼夜场景、草�
   重跑 `scripts/build_display_font.py`。
 - **不要退回的坑**：不要在 `Text.xview/yview` 上做自动隐藏（会形成 Configure 回调环）；不要把问题卡
   改回换行；不要给卡片叠硬阴影或描边；不要在问题页上另写一套颜色表。
+
+截图：`audit/ui-v1.5.0-light-workbench.png`、`-log.png`、`-issues.png`、`-issues-860.png`，
+深色 `audit/ui-v1.5.0-dark-workbench.png`、`-log.png`、`-issues.png`；
+Windows 原生输入证据见 `audit/windows-ui-v1.5.0-*.png` 与 `docs/audit/WINDOWS_UI.md`。
