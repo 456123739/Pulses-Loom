@@ -2,9 +2,9 @@
 
 - 工作流：`.github/workflows/windows-ui.yml`
 - Runner：GitHub Actions `windows-latest`（1024×768 桌面）
-- 最近成功运行：`49681340165`（`main`，提交 `7b32113`）
+- 最近成功运行：`49682705521`（标签 `v1.5.0`，提交 `739fcde`）
 - 产物 artifact：`Pulses-Loom-windows-ui-evidence`
-- 关键证据：`audit/windows-ui-v1.5.0-idle.png`、`-log.png`、`-issues.png`、`-report.json`（完整高频帧在 CI artifact）
+- 关键证据：`audit/windows-ui-v1.5.0-idle.png`、`-log.png`、`-issues.png`、`-report.json`（完整高频帧在该运行的 CI artifact）
 
 ## 真实输入
 
@@ -81,8 +81,8 @@
 ```json
 {
   "screen": [1024, 768],
-  "frames": {"inventory": 10, "run": 33, "settings": 10, "08-log": 10, "09-issues": 10},
-  "run_unique_frames": 6,
+  "frames": {"inventory": 10, "run": 34, "settings": 10, "08-log": 10, "09-issues": 10},
+  "run_unique_frames": 5,
   "outputs": 15,
   "process_alive": true,
   "drag": {"moved": true, "before": [10, 10], "after": [16, 42]},
