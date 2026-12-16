@@ -318,11 +318,11 @@ def main() -> int:
         # The log and issues pages are first-class pages now.  Visit each one
         # with a real mouse click and keep a screenshot as evidence.
         report["pages"] = {}
-        for order, (label, page, prefix) in enumerate(
-            (("运行日志", "日志", "08-log"), ("问题", "问题", "09-issues")), start=1
+        for order, (nav_key, page, prefix) in enumerate(
+            (("日志", "日志", "08-log"), ("问题", "问题", "09-issues")), start=1
         ):
             probe = read_probe(workdir)
-            point = probe.get("nav", {}).get(label)
+            point = probe.get("nav", {}).get(nav_key)
             opened = False
             if point:
                 for attempt in range(3):
@@ -338,7 +338,7 @@ def main() -> int:
                     "signatures": page_sigs,
                 }
                 grab(window_rect(hwnd)).save(out / f"{prefix}.png")
-            report["pages"][label] = opened
+            report["pages"][nav_key] = opened
         if workbench_xy:
             click_client(workbench_xy[0], workbench_xy[1])
             wait_probe(workdir, "page", "workbench", 3.0)
@@ -372,7 +372,7 @@ def main() -> int:
         run_sigs = report["frames"]["run"]["signatures"]
         unique = len({tuple(item[0]) for item in run_sigs})
         report["run_unique_frames"] = unique
-        pages_ok = bool(report["pages"].get("运行日志")) and bool(report["pages"].get("问题"))
+        pages_ok = bool(report["pages"].get("日志")) and bool(report["pages"].get("问题"))
         passed = (
             unique >= 2
             and report["drag"]["moved"]
@@ -393,7 +393,7 @@ def main() -> int:
             "settings_opened": report.get("settings_opened"),
             "back_to_workbench": report.get("back_to_workbench"),
             "pages": report.get("pages"),
-        }, ensure_ascii=False))
+        }, ensure_ascii=True))
         return 0 if report["status"] == "passed" else 1
     except Exception as exc:
         report["status"] = "error"
@@ -401,7 +401,7 @@ def main() -> int:
         report["traceback"] = traceback.format_exc()
         report["finished_at"] = datetime.now().isoformat()
         (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
+        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=True))
         return 1
     finally:
         if proc is not None and proc.poll() is None:
